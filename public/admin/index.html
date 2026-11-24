@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin Dashboard | Liv's Bake Shop</title>
+<link rel="icon" type="image/png" href="../images/logo.png?v=2">
+<link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../styles.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin-dashboard-body">
+
+<header class="admin-header">
+  <h1>Liv&rsquo;s Bake Shop</h1>
+  <button id="signout-btn" class="btn-tiny">Sign Out</button>
+</header>
+
+<nav class="admin-tabs">
+  <button class="admin-tab active" data-tab="items">Menu</button>
+  <button class="admin-tab" data-tab="gallery">Gallery</button>
+  <button class="admin-tab" data-tab="orders">Orders</button>
+  <button class="admin-tab" data-tab="profitloss">Profit/Loss</button>
+</nav>
+
+<main class="admin-main">
+  <section id="tab-items" class="admin-panel">
+    <div class="admin-panel-header">
+      <h2>Menu Items</h2>
+      <button id="add-item-btn" class="btn btn-primary">+ Add Item</button>
+    </div>
+    <div id="items-list"></div>
+  </section>
+
+  <section id="tab-gallery" class="admin-panel" hidden>
+    <div class="admin-panel-header">
+      <h2>Gallery Photos</h2>
+      <label class="btn btn-primary gallery-upload-label">
+        + Add Photo
+        <input type="file" id="gallery-photo-input" accept="image/*" multiple hidden>
+      </label>
+    </div>
+    <p class="admin-gallery-hint">
+      Shown on the site in a looping row (Gallery section) and the rotating photo
+      next to &ldquo;Ready to Order?&rdquo;. The pool is split between the two automatically.
+    </p>
+    <div id="gallery-upload-status" class="gallery-upload-status" hidden></div>
+    <div id="gallery-admin-grid" class="gallery-admin-grid"></div>
+  </section>
+
+  <section id="tab-orders" class="admin-panel" hidden>
+    <div class="admin-panel-header">
+      <h2>Orders</h2>
+    </div>
+    <div class="order-filter-bar">
+      <div class="order-filter-chips">
+        <button type="button" class="order-filter-chip active" data-filter="all">All</button>
+        <button type="button" class="order-filter-chip" data-filter="incomplete">Incomplete</button>
+        <button type="button" class="order-filter-chip" data-filter="unpaid">Unpaid</button>
+      </div>
+      <button type="button" id="toggle-cancelled-btn" class="btn-tiny">Show Cancelled Orders</button>
+    </div>
+    <p id="orders-empty-msg" class="admin-items-summary" hidden></p>
+    <div id="orders-list"></div>
+  </section>
+
+  <section id="tab-profitloss" class="admin-panel" hidden>
+    <div class="admin-panel-header">
+      <h2>Profit/Loss</h2>
+      <div class="pl-header-actions">
+        <button type="button" id="copy-sheets-btn" class="btn-tiny">Copy for Google Sheets</button>
+        <button type="button" id="add-expense-btn" class="btn btn-outline">+ Add Expense</button>
+        <button type="button" id="add-payment-btn" class="btn btn-primary">+ Add Payment</button>
+      </div>
+    </div>
+    <p class="admin-gallery-hint">
+      Payments from confirmed orders are logged here automatically. Use the buttons above
+      for anything else &mdash; vendor expenses, cash sales, market-day payments, etc.
+    </p>
+    <div id="pl-copy-status" class="gallery-upload-status" hidden></div>
+
+    <div class="pl-summary">
+      <div class="pl-summary-card pl-income"><span>Total Income</span><strong id="pl-total-income">$0.00</strong></div>
+      <div class="pl-summary-card pl-expense"><span>Total Expenses</span><strong id="pl-total-expense">$0.00</strong></div>
+      <div class="pl-summary-card pl-net"><span>Net Profit/Loss</span><strong id="pl-net">$0.00</strong></div>
+    </div>
+
+    <div id="ledger-list"></div>
+  </section>
+</main>
+
+<div id="item-modal" class="admin-modal" hidden>
+  <div class="admin-modal-content">
+    <h2 id="item-modal-title">Add Item</h2>
+    <form id="item-form">
+      <label>Title
+        <input type="text" id="item-title" required>
+      </label>
+      <label>Ingredients
+        <textarea id="item-ingredients" rows="3" required></textarea>
+      </label>
+      <label>Photo
+        <input type="file" id="item-photo" accept="image/*">
+      </label>
+      <img id="item-photo-preview" hidden alt="Preview">
+
+      <div id="variants-container"></div>
+      <button type="button" id="add-variant-btn" class="btn-tiny">+ Add Variant</button>
+
+      <div class="admin-modal-actions">
+        <button type="button" id="item-cancel-btn" class="btn btn-outline">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Item</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="ledger-modal" class="admin-modal" hidden>
+  <div class="admin-modal-content">
+    <h2 id="ledger-modal-title">Add Payment</h2>
+    <form id="ledger-form">
+      <label id="ledger-name-label">Customer Name
+        <input type="text" id="ledger-name" required>
+      </label>
+      <label>Category
+        <select id="ledger-category" required></select>
+      </label>
+      <label>Date
+        <input type="date" id="ledger-date" required>
+      </label>
+      <label>Amount ($)
+        <input type="number" id="ledger-amount" step="0.01" min="0" required>
+      </label>
+
+      <div class="admin-modal-actions">
+        <button type="button" id="ledger-cancel-btn" class="btn btn-outline">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="ledger-save-btn">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script type="module" src="../js/admin.js"></script>
+</body>
+</html>

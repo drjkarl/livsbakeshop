@@ -1,0 +1,134 @@
+.checkout-main { padding: 48px 0 80px; min-height: 70vh; }
+.checkout-container { max-width: 620px; }
+.checkout-container h1 {
+  font-family: var(--font-heading);
+  color: var(--color-brown);
+  margin-bottom: 24px;
+}
+.checkout-section {
+  background: var(--color-white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px;
+  margin-bottom: 20px;
+}
+.checkout-section h2 {
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  color: var(--color-brown);
+  margin: 0 0 16px;
+}
+#checkout-cart-lines .cart-line { padding: 10px 0; }
+.checkout-subtotal {
+  display: flex;
+  justify-content: space-between;
+  padding-top: 12px;
+  margin-top: 8px;
+  border-top: 1px solid var(--color-cream-dark);
+  font-size: 1.05rem;
+}
+#checkout-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-bottom: 14px;
+}
+.optional { font-weight: 400; color: var(--color-brown-light); }
+#checkout-form input,
+#checkout-form textarea {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--color-cream-dark);
+  background: var(--color-cream);
+}
+.payment-choice { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.payment-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 400 !important;
+  padding: 10px 14px;
+  border: 1.5px solid var(--color-cream-dark);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.payment-option input { width: auto; }
+.venmo-note { font-size: 0.9rem; color: var(--color-brown-light); margin-bottom: 14px; }
+.venmo-btn {
+  display: block;
+  text-align: center;
+  background: #3d95ce;
+  margin-bottom: 10px;
+}
+.venmo-manual {
+  font-size: 0.85rem;
+  color: var(--color-brown-light);
+  border: 1px solid var(--color-cream-dark);
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+}
+.venmo-manual summary { cursor: pointer; font-weight: 600; color: var(--color-brown); }
+.venmo-manual ul { margin: 8px 0; padding-left: 18px; }
+.venmo-manual li { padding: 2px 0; }
+.venmo-manual strong { color: var(--color-brown); }
+.venmo-manual-tip { margin-bottom: 0; font-size: 0.8rem; }
+.checkout-disclaimer { font-size: 0.82rem; color: var(--color-brown-light); margin-bottom: 0; }
+.checkout-submit-btn { width: 100%; margin-top: 8px; }
+.checkout-error { color: #b3261e; margin-top: 10px; text-align: center; }
+
+#checkout-confirmation-view { text-align: center; padding: 40px 0; }
+#checkout-confirmation-view h1 { font-family: var(--font-heading); color: var(--color-brown); }
+
+/* Required-field affordances */
+.req-mark { color: #b3261e; font-weight: 700; }
+.required-hint {
+  font-size: 0.8rem;
+  color: var(--color-brown-light);
+  margin: -4px 0 0;
+}
+/* Anchors can't use :disabled, so gate via class + aria-disabled. */
+.venmo-btn.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: auto; /* keep clicks so we can explain why it's blocked */
+}
+.venmo-btn.is-disabled:hover { transform: none; box-shadow: none; }
+.venmo-gate-msg {
+  font-size: 0.82rem;
+  color: #b3261e;
+  margin: 8px 0 0;
+}
+
+/* Confirmation payment recap */
+.confirm-payment-box {
+  background: var(--color-cream);
+  border: 1px solid var(--color-cream-dark);
+  border-radius: var(--radius);
+  padding: 22px;
+  margin: 24px auto;
+  max-width: 360px;
+}
+.confirm-payment-title {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--color-gold);
+  margin: 0 0 4px;
+}
+.confirm-amount {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--color-brown);
+  margin: 0 0 6px;
+  font-family: var(--font-heading);
+}
+.confirm-payment-detail { font-size: 0.88rem; color: var(--color-brown-light); margin-bottom: 16px; }
+.confirm-payment-detail strong { color: var(--color-brown); }
+.confirm-payment-tip { font-size: 0.8rem; color: var(--color-brown-light); margin: 14px 0 0; }
+#manual-submit-btn { margin-top: 10px; }

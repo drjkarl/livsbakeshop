@@ -1,0 +1,80 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Only Olivia's account is admin. Email/password signup is publicly
+    // reachable with the web API key, so checking `request.auth != null`
+    // alone would let anyone self-register into admin access.
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.uid == 'WGhtLvWXnLNOdpXX0sZRePZq7Km1';
+    }
+
+    // Menu items: anyone can read visible items; only the signed-in admin
+    // (Olivia) can read hidden items or write anything.
+    match /items/{itemId} {
+      allow read: if resource.data.status == 'visible' || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Gallery photos: public read (site displays them), admin-only write.
+    match /gallery/{photoId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Profit/Loss ledger: business financial records. Admin-only, full stop —
+    // no public read or write path at all.
+    match /ledger/{entryId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Orders: anyone can create an order via checkout, but only the admin
+    // can read the order list or update order status (payment confirmation,
+    // completed/cancelled). Customers never read back other customers' orders.
+    match /orders/{orderId} {
+      allow create: if request.resource.data.keys().hasAll([
+          'customerName', 'customerPhone', 'lineItems', 'subtotal',
+          'paymentChoice', 'amountDueNow', 'remainingBalance',
+          'venmoRef', 'orderStatus', 'createdAt'
+        ])
+        && request.resource.data.orderStatus == 'new'
+        && request.resource.data.paymentConfirmed == false
+        // Contact details are mandatory: without them an order is unfulfillable.
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() > 0
+        && request.resource.data.customerName.size() <= 100
+        && request.resource.data.customerPhone is string
+        && request.resource.data.customerPhone.size() >= 10
+        && request.resource.data.customerPhone.size() <= 30
+        && request.resource.data.lineItems is list
+        && request.resource.data.lineItems.size() > 0;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // Custom quote requests. Public create (it's a contact form), admin-only
+    // read. Field sizes are capped so the endpoint can't be used as free
+    // storage or to blow up the Telegram message.
+    match /quotes/{quoteId} {
+      allow create: if request.resource.data.keys().hasOnly([
+          'customerName', 'customerPhone', 'message', 'imageUrl',
+          'quoteStatus', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'customerName', 'customerPhone', 'message', 'quoteStatus', 'createdAt'
+        ])
+        && request.resource.data.customerName is string
+        && request.resource.data.customerName.size() > 0
+        && request.resource.data.customerName.size() <= 100
+        && request.resource.data.customerPhone is string
+        && request.resource.data.customerPhone.size() > 0
+        && request.resource.data.customerPhone.size() <= 30
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 0
+        && request.resource.data.message.size() <= 2000
+        && request.resource.data.quoteStatus == 'new';
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}

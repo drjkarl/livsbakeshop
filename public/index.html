@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Liv's Bake Shop | The Good Stuff, Since 2025</title>
+<meta name="description" content="Liv's Bake Shop — handmade cinnamon rolls, cookies, bread, and custom baked goods in South Carolina. Message @livs_bake_shop_sc to order.">
+<link rel="icon" type="image/png" href="images/logo.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="#top">
+      <span class="brand-text">Liv&rsquo;s Bake Shop</span>
+    </a>
+
+    <div class="header-social">
+      <a href="https://www.instagram.com/livs_bake_shop_sc/" target="_blank" rel="noopener" aria-label="Instagram" class="header-social-link">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="3" width="18" height="18" rx="5"/>
+          <circle cx="12" cy="12" r="4"/>
+          <circle cx="17.5" cy="6.5" r="1"/>
+        </svg>
+      </a>
+      <a href="https://www.facebook.com/share/1BVyKECLnP/" target="_blank" rel="noopener" aria-label="Facebook" class="header-social-link">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14C17.17 2.1 15.95 2 14.67 2 12 2 10 3.57 10 6.7v2.8H7v4h3V22h4z"/></svg>
+      </a>
+    </div>
+
+    <nav class="site-nav" id="site-nav">
+      <a href="#about">About</a>
+      <a href="#gallery">Gallery</a>
+      <a href="#order">Order</a>
+      <a href="#contact">Contact</a>
+    </nav>
+
+    <a class="btn btn-small header-cta" href="#menu">Order Now</a>
+
+    <button class="cart-btn" id="cart-btn" aria-label="View cart">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+      <span class="cart-count" id="cart-count" hidden>0</span>
+    </button>
+
+    <button class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="site-nav">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<div class="cart-drawer" id="cart-drawer" hidden>
+  <div class="cart-drawer-overlay" id="cart-drawer-overlay"></div>
+  <div class="cart-drawer-panel">
+    <div class="cart-drawer-header">
+      <h2>Your Cart</h2>
+      <button class="cart-drawer-close" id="cart-drawer-close" aria-label="Close cart">&times;</button>
+    </div>
+    <div class="cart-drawer-body" id="cart-drawer-body"></div>
+    <div class="cart-drawer-footer">
+      <div class="cart-drawer-total">Total: <strong id="cart-drawer-total">$0.00</strong></div>
+      <a href="checkout.html" class="btn btn-primary cart-checkout-btn" id="cart-checkout-btn">Checkout</a>
+    </div>
+  </div>
+</div>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="container hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow">The Good Stuff &middot; Since 2025</p>
+        <h1>Sweet Things,<br><span class="script">Baked with Love</span></h1>
+        <p class="hero-sub">Cinnamon rolls, cookies, fresh bread, and custom treats made from scratch by Liv, right here in Simpsonville, SC. Order online for porch pickup.</p>
+        <div class="hero-actions">
+          <a href="#order" class="btn btn-primary">How to Order</a>
+          <a href="#menu" class="btn btn-outline">View Menu</a>
+          <button type="button" class="btn btn-outline" data-open-quote>Custom Quote</button>
+        </div>
+      </div>
+      <div class="hero-art">
+        <img src="images/logo.png?v=2" alt="Liv's Bake Shop logo" class="hero-logo">
+      </div>
+    </div>
+  </section>
+
+  <!-- ORDER -->
+  <section id="order" class="section order">
+    <div class="container order-inner">
+      <div class="order-copy">
+        <p class="eyebrow">How It Works</p>
+        <h2>Ready to Order?</h2>
+        <ol class="order-steps">
+          <li>
+            <span class="step-num">1</span>
+            <div>
+              <h3>Add to your cart</h3>
+              <p>Browse the <a href="#menu">menu</a> and add whatever you&rsquo;d like, in whatever quantities you need.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">2</span>
+            <div>
+              <h3>Checkout &amp; pay via Venmo</h3>
+              <p>Pay a 50% deposit to start your order. We&rsquo;ll text you to confirm.</p>
+            </div>
+          </li>
+          <li>
+            <span class="step-num">3</span>
+            <div>
+              <h3>Porch pickup</h3>
+              <p>Pick up your fresh-baked goods on the arranged date. Any remaining balance is due at pickup.</p>
+            </div>
+          </li>
+        </ol>
+        <div class="order-cta-row">
+          <a href="#menu" class="btn btn-primary">Start an Order</a>
+          <button type="button" data-open-quote class="btn btn-outline">Request a Custom Quote</button>
+        </div>
+      </div>
+      <div class="order-photo-rotator" id="order-photo-rotator" aria-hidden="true">
+        <img id="order-rotator-img" src="" alt="">
+      </div>
+    </div>
+  </section>
+
+  <!-- MENU -->
+  <section id="menu" class="section menu">
+    <div class="container">
+      <p class="eyebrow center">The Good Stuff</p>
+      <h2 class="center">Menu</h2>
+
+      <div id="menu-grid" class="menu-grid">
+        <p class="menu-loading">Loading menu&hellip;</p>
+      </div>
+
+      <div class="menu-checkout-cta">
+        <a href="checkout.html" class="btn btn-primary btn-large">Go to Checkout</a>
+      </div>
+
+      <p class="menu-footnote center">
+        Don&rsquo;t see what you&rsquo;re looking for? <a href="#" data-open-quote>Message us</a> to inquire
+      </p>
+    </div>
+  </section>
+
+  <!-- GALLERY -->
+  <section id="gallery" class="section gallery">
+    <div class="container">
+      <p class="eyebrow center">Recent Work</p>
+      <h2 class="center">Gallery</h2>
+      <p class="section-sub center">A Few Favorites</p>
+
+      <div class="gallery-carousel">
+        <button type="button" class="gallery-arrow gallery-arrow-left" id="gallery-prev" aria-label="Previous photo">&#10094;</button>
+        <div class="gallery-track-viewport">
+          <div class="gallery-track" id="gallery-track">
+            <p class="gallery-loading">Loading gallery&hellip;</p>
+          </div>
+        </div>
+        <button type="button" class="gallery-arrow gallery-arrow-right" id="gallery-next" aria-label="Next photo">&#10095;</button>
+      </div>
+
+      <div class="gallery-cta">
+        <a href="https://www.facebook.com/share/1BVyKECLnP/" target="_blank" rel="noopener" class="btn btn-outline btn-social">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14C17.17 2.1 15.95 2 14.67 2 12 2 10 3.57 10 6.7v2.8H7v4h3V22h4z"/></svg>
+          Follow on Facebook
+        </a>
+        <a href="https://www.instagram.com/livs_bake_shop_sc/" target="_blank" rel="noopener" class="btn btn-outline btn-social">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>
+          </svg>
+          Follow on Instagram
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- GALLERY LIGHTBOX -->
+  <div id="gallery-lightbox" class="gallery-lightbox" hidden>
+    <button type="button" class="gallery-lightbox-close" id="gallery-lightbox-close" aria-label="Close">&times;</button>
+    <img id="gallery-lightbox-img" src="" alt="">
+  </div>
+
+  <!-- ABOUT -->
+  <section id="about" class="section about">
+    <div class="container about-inner">
+      <div class="about-art">
+        <img src="images/about-liv-portrait.jpg" alt="Liv, the owner and baker behind Liv's Bake Shop">
+      </div>
+      <div class="about-copy">
+        <p class="eyebrow">Our Story</p>
+        <h2>Meet Liv</h2>
+        <p>
+          Hi! I&rsquo;m Liv &mdash; the face behind Liv&rsquo;s Bake Shop. I&rsquo;m a young,
+          self-taught baker and entrepreneur, and I started this bakery because I wanted
+          something I couldn&rsquo;t always find in our local Simpsonville grocery stores:
+          simple, homemade baked goods made with simple ingredients.
+        </p>
+        <p>
+          I&rsquo;d go into stores wanting a sweet treat, only to find a list of 30+ ingredients
+          and things I didn&rsquo;t recognize. So I started baking the way I believe it should be
+          done &mdash; with real, simple ingredients and old-fashioned methods. My goal is to make
+          baked goods that you and our Simpsonville community can feel good about enjoying,
+          that actually taste amazing.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- CUSTOM QUOTE MODAL -->
+  <div id="quote-modal" class="quote-modal" hidden>
+    <div class="quote-modal-content">
+      <button type="button" class="quote-close-btn" id="quote-close-btn" aria-label="Close">&times;</button>
+
+      <div id="quote-form-view">
+        <h2>Custom Quote/Message</h2>
+        <p class="quote-intro">
+          Tell us what you have in mind &mdash; flavors, servings, date, design ideas.
+          Attach a photo for inspiration if you have one.
+        </p>
+        <form id="quote-form">
+          <label>
+            What are you looking for?
+            <textarea id="quote-message" rows="5" maxlength="2000" required
+              placeholder="e.g. Two-tier birthday cake for 30 people on April 12th, chocolate with raspberry filling..."></textarea>
+          </label>
+          <label>
+            Inspiration photo <span class="quote-optional">(optional)</span>
+            <input type="file" id="quote-photo" accept="image/*">
+          </label>
+          <img id="quote-photo-preview" hidden alt="Selected inspiration photo">
+          <label>
+            Your name
+            <input type="text" id="quote-name" maxlength="100" required>
+          </label>
+          <label>
+            Phone number
+            <input type="tel" id="quote-phone" maxlength="30" required
+              placeholder="(864) 555-0123">
+          </label>
+          <p class="quote-privacy">We&rsquo;ll text you back at this number with a quote.</p>
+          <button type="submit" class="btn btn-primary" id="quote-submit-btn">Send Request</button>
+          <p class="quote-error" id="quote-error" hidden></p>
+        </form>
+      </div>
+
+      <div id="quote-success-view" hidden>
+        <h2>Request sent!</h2>
+        <p>Thanks &mdash; Liv got your request and will text you back with a quote soon.</p>
+        <button type="button" class="btn btn-primary" id="quote-done-btn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONTACT -->
+  <section id="contact" class="section contact">
+    <div class="container contact-inner">
+      <div>
+        <p class="eyebrow">Get In Touch</p>
+        <h2>Contact &amp; Info</h2>
+      </div>
+      <div class="contact-grid">
+        <div class="contact-card">
+          <p>For all messages related to orders, use our <a href="#" data-open-quote>quote/message form</a></p>
+          <p>
+            For all messages unrelated to orders:
+            <span class="contact-icon-links">
+              <a href="https://m.me/714586161734698" target="_blank" rel="noopener" aria-label="Message us on Facebook" class="contact-icon-link">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14C17.17 2.1 15.95 2 14.67 2 12 2 10 3.57 10 6.7v2.8H7v4h3V22h4z"/></svg>
+              </a>
+              <a href="https://ig.me/m/livs_bake_shop_sc" target="_blank" rel="noopener" aria-label="Message us on Instagram" class="contact-icon-link">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>
+                </svg>
+              </a>
+            </span>
+          </p>
+        </div>
+        <div class="contact-card">
+          <h3>Location</h3>
+          <p>Near Rudolph G. Gordon School in Simpsonville, SC</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <p>&copy; <span id="year"></span> Liv&rsquo;s Bake Shop. All rights reserved.</p>
+    <div class="footer-right">
+      <a href="https://www.instagram.com/livs_bake_shop_sc/" target="_blank" rel="noopener" aria-label="Instagram">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8">
+          <rect x="3" y="3" width="18" height="18" rx="5"/>
+          <circle cx="12" cy="12" r="4"/>
+          <circle cx="17.5" cy="6.5" r="1"/>
+        </svg>
+      </a>
+      <a href="https://www.facebook.com/share/1BVyKECLnP/" target="_blank" rel="noopener" aria-label="Facebook">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14C17.17 2.1 15.95 2 14.67 2 12 2 10 3.57 10 6.7v2.8H7v4h3V22h4z"/></svg>
+      </a>
+      <a href="admin/login.html" class="footer-admin-link">Admin</a>
+    </div>
+  </div>
+</footer>
+
+<script src="script.js"></script>
+<script type="module" src="js/cart.js"></script>
+<script type="module" src="js/menu.js"></script>
+<script type="module" src="js/quote.js"></script>
+<script type="module" src="js/gallery.js?v=6"></script>
+</body>
+</html>

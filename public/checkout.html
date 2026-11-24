@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Checkout | Liv's Bake Shop</title>
+<link rel="icon" type="image/png" href="images/logo.png?v=2">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="checkout.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="index.html#top">
+      <img class="brand-logo" src="images/logo.png?v=2" alt="Liv's Bake Shop logo">
+      <span class="brand-text">Liv&rsquo;s Bake Shop</span>
+    </a>
+    <a href="index.html#menu" class="btn btn-outline btn-small">&larr; Back to Menu</a>
+  </div>
+</header>
+
+<main class="checkout-main">
+  <div class="container checkout-container">
+
+    <div id="checkout-form-view">
+      <h1>Checkout</h1>
+
+      <section class="checkout-section">
+        <h2>Your Order</h2>
+        <div id="checkout-cart-lines"></div>
+        <div class="checkout-subtotal">Subtotal: <strong id="checkout-subtotal">$0.00</strong></div>
+      </section>
+
+      <form id="checkout-form">
+        <section class="checkout-section">
+          <h2>Your Info</h2>
+          <label>
+            <span class="field-label">Name <span class="req-mark" aria-hidden="true">*</span></span>
+            <input type="text" id="cust-name" required autocomplete="name" maxlength="100">
+          </label>
+          <label>
+            <span class="field-label">Phone number <span class="req-mark" aria-hidden="true">*</span></span>
+            <input type="tel" id="cust-phone" required autocomplete="tel" maxlength="30"
+              placeholder="So we can text you about pickup">
+          </label>
+          <p class="required-hint">* Required &mdash; we need these to confirm your order and text you about pickup.</p>
+          <label>
+            Notes <span class="optional">(optional)</span>
+            <textarea id="cust-note" rows="2" placeholder="Preferred pickup date, allergies, etc."></textarea>
+          </label>
+        </section>
+
+        <section class="checkout-section">
+          <h2>Payment</h2>
+          <div class="payment-choice">
+            <label class="payment-option">
+              <input type="radio" name="payment-choice" value="deposit" checked>
+              <span>Pay 50% deposit now — <strong id="deposit-amount">$0.00</strong></span>
+            </label>
+            <label class="payment-option">
+              <input type="radio" name="payment-choice" value="full">
+              <span>Pay in full now — <strong id="full-amount">$0.00</strong></span>
+            </label>
+          </div>
+          <p class="venmo-note">
+            Your order is sent to Liv and Venmo opens with the amount and note already filled in.
+          </p>
+
+          <button type="submit" class="btn btn-primary checkout-submit-btn" id="start-order-btn">
+            Start Order / Pay with Venmo
+          </button>
+          <p class="venmo-gate-msg" id="venmo-gate-msg" hidden>
+            Enter your name and phone number above before paying.
+          </p>
+
+          <details class="venmo-manual">
+            <summary>Venmo didn&rsquo;t open? Pay manually</summary>
+            <p>Open the Venmo app yourself and send:</p>
+            <ul>
+              <li>To: <strong>@LivsBakeShopSC</strong></li>
+              <li>Amount: <strong id="venmo-amount-display">$0.00</strong></li>
+              <li>Note: <strong id="venmo-ref-display"></strong></li>
+            </ul>
+            <p class="venmo-manual-tip">The note matters &mdash; it&rsquo;s how we match your payment to your order.</p>
+            <button type="button" class="btn-tiny" id="manual-submit-btn">
+              I paid manually &mdash; submit my order
+            </button>
+          </details>
+
+          <p class="checkout-disclaimer">
+            Payment isn&rsquo;t verified automatically — Liv will confirm by text once she sees it.
+          </p>
+        </section>
+        <p class="checkout-error" id="checkout-error" hidden></p>
+      </form>
+    </div>
+
+    <div id="checkout-confirmation-view" hidden>
+      <h1>Thank you! 🧁</h1>
+      <p>Your order has been sent to Liv. She&rsquo;ll text you shortly to confirm the details.</p>
+
+      <div class="confirm-payment-box">
+        <p class="confirm-payment-title">Payment due now</p>
+        <p class="confirm-amount" id="confirm-amount">$0.00</p>
+        <p class="confirm-payment-detail">
+          To <strong>@LivsBakeShopSC</strong> with note <strong id="confirm-ref"></strong>
+        </p>
+        <a href="#" id="confirm-venmo-link" class="btn btn-primary" target="_blank" rel="noopener">
+          Open Venmo
+        </a>
+        <p class="confirm-payment-tip">
+          Already paid? You&rsquo;re all set &mdash; Liv will confirm once it lands.
+        </p>
+      </div>
+
+      <a href="index.html" class="btn btn-outline">Back to Home</a>
+    </div>
+
+  </div>
+</main>
+
+<script type="module" src="js/checkout.js"></script>
+</body>
+</html>

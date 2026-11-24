@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Item photos: public read, admin-only write. Pinned to Olivia's UID —
+    // public signup means `request.auth != null` is not sufficient.
+    match /items/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.auth.uid == 'WGhtLvWXnLNOdpXX0sZRePZq7Km1';
+    }
+
+    // Gallery photos: same pattern as item photos.
+    match /gallery/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null
+        && request.auth.uid == 'WGhtLvWXnLNOdpXX0sZRePZq7Km1';
+    }
+
+    // Photos attached to custom quote requests. Public create is required
+    // (customers aren't signed in) and public read is required so Telegram
+    // can fetch the image, but writes are capped to one image under 8 MB and
+    // cannot be overwritten or deleted by the public.
+    match /quotes/{quoteId}/{fileName} {
+      allow read: if true;
+      allow create: if request.resource.size < 8 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+      allow update, delete: if request.auth != null
+        && request.auth.uid == 'WGhtLvWXnLNOdpXX0sZRePZq7Km1';
+    }
+  }
+}

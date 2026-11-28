@@ -300,6 +300,9 @@ body.admin-dashboard-body {
   width: 100%;
   max-width: 520px;
 }
+/* The item / variety-box editor has the most fields (label, price, max
+   quantity, pick count, plus the component picker), so give it more room. */
+#item-modal .admin-modal-content { max-width: 680px; }
 .admin-modal-content h2 { margin-top: 0; color: var(--color-brown); font-family: var(--font-heading); }
 #item-form { display: flex; flex-direction: column; gap: 14px; }
 #item-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 0.9rem; }
@@ -316,36 +319,53 @@ body.admin-dashboard-body {
 #item-photo-preview { width: 100%; max-width: 160px; border-radius: 10px; object-fit: cover; }
 .variant-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr auto;
+  grid-template-columns: 1fr 1fr 0.9fr 1.4fr auto;
   gap: 8px;
   align-items: center;
 }
 /* The per-size "pick count" input only exists for variety boxes. */
-.variant-choosecount { display: none; }
+.variant-choosecount-wrap { display: none; }
 #variants-container.variety-mode .variant-row {
-  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+  grid-template-columns: 0.9fr 0.9fr 0.8fr 1.3fr 1fr auto;
 }
-#variants-container.variety-mode .variant-choosecount { display: block; }
+#variants-container.variety-mode .variant-choosecount-wrap { display: block; }
 
 /* Components only need a label per option — no price or max quantity. */
 #variants-container.component-mode .variant-price-wrap,
-#variants-container.component-mode .variant-maxqty { display: none; }
+#variants-container.component-mode .variant-maxqty-wrap { display: none; }
 #variants-container.component-mode .variant-row {
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr 1fr auto;
 }
 
-/* A "$" shown inside the price box (the value itself stays a plain number). */
-.variant-price-wrap { position: relative; display: block; }
-.variant-price-wrap .money-prefix {
+/* Let the grid's fr columns shrink below the inputs' intrinsic width instead
+   of overflowing the modal. */
+.variant-row > * { min-width: 0; }
+
+/* In-field labels: a "$" and "Pick #" before the number, "Max Quantity" after.
+   They're decorative only — the stored value stays a plain number. `position`
+   only — no `display`, so the hide rules above (display:none) still win and
+   grid blockifies these spans anyway. */
+.variant-price-wrap,
+.variant-maxqty-wrap,
+.variant-choosecount-wrap { position: relative; }
+.money-prefix,
+.field-affix {
   position: absolute;
-  left: 10px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--color-brown-light);
   pointer-events: none;
 }
-.variant-price-wrap .variant-price { width: 100%; padding-left: 20px; }
+.money-prefix,
+.field-prefix { left: 10px; }
+.field-affix { font-size: 0.72rem; }
+.field-suffix { right: 10px; }
+.variant-price-wrap .variant-price { padding-left: 20px; }
+.variant-maxqty-wrap .variant-maxqty { padding-right: 82px; }
+.variant-choosecount-wrap .variant-choosecount { padding-left: 48px; }
 .variant-row input {
+  width: 100%;
+  box-sizing: border-box;
   font-family: var(--font-body);
   padding: 8px 10px;
   border-radius: 8px;

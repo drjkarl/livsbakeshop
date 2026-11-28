@@ -86,19 +86,32 @@ let varietySubitems = [];
 // a second fetch.
 let allItemsCache = [];
 
+// A variant's display label is split into a quantity and a tag ("12" + "count"
+// → "12 count"). Older variants stored only the combined `label`; split it so
+// the editor can prefill both fields (first token = quantity, rest = tag).
+function splitLabel(variant) {
+  if (variant.labelQuantity != null || variant.labelTag != null) {
+    return { quantity: variant.labelQuantity || "", tag: variant.labelTag || "" };
+  }
+  const m = String(variant.label || "").trim().match(/^(\S+)\s+(.*)$/);
+  return m ? { quantity: m[1], tag: m[2] } : { quantity: variant.label || "", tag: "" };
+}
+
 function variantRowTemplate(variant = {}) {
   const row = document.createElement("div");
   row.className = "variant-row";
   row.dataset.variantId = variant.id || crypto.randomUUID();
+  const { quantity: labelQty, tag: labelTag } = splitLabel(variant);
   // Price/max-qty are hidden for components and choose-count is shown only for
   // variety boxes (CSS keys off the container's mode class). None carry the
   // native `required` attribute — a hidden required input would block submit —
   // so the submit handler validates the fields that the current mode needs.
   row.innerHTML = `
-    <input type="text" class="variant-label" placeholder="Label (e.g. 12 count)" value="${variant.label || ""}" required>
+    <input type="text" class="variant-label-qty" placeholder="Qty (e.g. 12)" value="${labelQty}">
+    <input type="text" class="variant-label-tag" placeholder="Tag (e.g. count)" value="${labelTag}">
     <span class="variant-price-wrap"><span class="money-prefix">$</span><input type="number" class="variant-price" placeholder="0.00" step="0.01" min="0" value="${variant.price ?? ""}"></span>
-    <input type="number" class="variant-maxqty" placeholder="Max qty" min="1" value="${variant.maxQty ?? 5}">
-    <input type="number" class="variant-choosecount" placeholder="Pick #" min="1" value="${variant.chooseCount ?? ""}">
+    <span class="variant-maxqty-wrap"><input type="number" class="variant-maxqty" min="1" value="${variant.maxQty ?? 5}"><span class="field-affix field-suffix">Max Quantity</span></span>
+    <span class="variant-choosecount-wrap"><span class="field-affix field-prefix">Pick #</span><input type="number" class="variant-choosecount" min="1" value="${variant.chooseCount ?? ""}"></span>
     <button type="button" class="variant-remove-btn" title="Remove variant">&times;</button>
   `;
   row.querySelector(".variant-remove-btn").addEventListener("click", () => row.remove());
@@ -282,9 +295,15 @@ photoInput.addEventListener("change", () => {
 
 function collectVariants() {
   return Array.from(variantsContainer.querySelectorAll(".variant-row")).map((row) => {
+    const labelQuantity = row.querySelector(".variant-label-qty").value.trim();
+    const labelTag = row.querySelector(".variant-label-tag").value.trim();
     const variant = {
       id: row.dataset.variantId,
-      label: row.querySelector(".variant-label").value.trim(),
+      labelQuantity,
+      labelTag,
+      // Combined label kept derived so the rest of the app (menu, cart,
+      // checkout, order record, Telegram) keeps reading a single `label`.
+      label: [labelQuantity, labelTag].filter(Boolean).join(" "),
     };
     // Components are picked inside a box at the box's price, so they carry no
     // price or max quantity — just a label.
@@ -313,6 +332,12 @@ itemForm.addEventListener("submit", async (e) => {
       ? "Add at least one option."
       : "Add at least one variant (quantity + price).";
     alert(msg);
+    return;
+  }
+
+  // Every row needs a label (quantity and/or tag).
+  if (variants.some((v) => !v.label)) {
+    alert("Give each row a label — a quantity, a tag, or both.");
     return;
   }
 

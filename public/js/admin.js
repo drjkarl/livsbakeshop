@@ -54,27 +54,45 @@ document.querySelectorAll(".admin-tab").forEach((btn) => {
 
 // ---------- Items ----------
 const itemsListEl = document.getElementById("items-list");
+const componentsListEl = document.getElementById("components-list");
 const customOrdersListEl = document.getElementById("custom-orders-list");
 const itemModal = document.getElementById("item-modal");
 const itemForm = document.getElementById("item-form");
 const variantsContainer = document.getElementById("variants-container");
+const variantsHeading = document.getElementById("variants-heading");
 const photoInput = document.getElementById("item-photo");
 const photoPreview = document.getElementById("item-photo-preview");
+const varietyFields = document.getElementById("variety-fields");
+const varietySubitemSelect = document.getElementById("variety-subitem-select");
+const varietySubitemVariant = document.getElementById("variety-subitem-variant");
+const varietySubitemsListEl = document.getElementById("variety-subitems-list");
 
 let editingItemId = null;
 let editingExistingImageUrl = null;
 // Status applied to the NEXT newly-created item: "visible" for a normal menu
-// item, "private" for a custom order (link-only, hidden from the menu).
+// item, "private" for a custom order (link-only), "component" for a box
+// ingredient (never on the menu, selectable inside a variety box).
 let newItemStatus = "visible";
+// Whether the modal is currently building a variety box (picks-from-options),
+// as opposed to a normal single item.
+let editingIsVariety = false;
+// Working list of {itemId, variantId} for the box being edited.
+let varietySubitems = [];
+// Every item, cached by loadItems so the subitem picker can offer them without
+// a second fetch.
+let allItemsCache = [];
 
 function variantRowTemplate(variant = {}) {
   const row = document.createElement("div");
   row.className = "variant-row";
   row.dataset.variantId = variant.id || crypto.randomUUID();
+  // The "choose count" input only applies to variety boxes (how many cookies
+  // this box size holds); CSS hides it unless the container is in variety mode.
   row.innerHTML = `
     <input type="text" class="variant-label" placeholder="Label (e.g. 12 count)" value="${variant.label || ""}" required>
     <input type="number" class="variant-price" placeholder="Price" step="0.01" min="0" value="${variant.price ?? ""}" required>
     <input type="number" class="variant-maxqty" placeholder="Max qty" min="1" value="${variant.maxQty ?? 5}" required>
+    <input type="number" class="variant-choosecount" placeholder="Pick #" min="1" value="${variant.chooseCount ?? ""}">
     <button type="button" class="variant-remove-btn" title="Remove variant">&times;</button>
   `;
   row.querySelector(".variant-remove-btn").addEventListener("click", () => row.remove());
@@ -85,14 +103,29 @@ document.getElementById("add-variant-btn").addEventListener("click", () => {
   variantsContainer.appendChild(variantRowTemplate());
 });
 
+// Reflect the current mode (normal vs variety) across the modal's chrome: the
+// variants heading, whether per-size "pick count" inputs show, and whether the
+// subitem picker is visible.
+function applyVarietyMode(isVariety) {
+  editingIsVariety = isVariety;
+  variantsContainer.classList.toggle("variety-mode", isVariety);
+  variantsHeading.textContent = isVariety ? "Box Sizes" : "Quantities & Pricing";
+  varietyFields.hidden = !isVariety;
+}
+
 function openItemModal(item = null) {
   itemForm.reset();
   variantsContainer.innerHTML = "";
   photoPreview.hidden = true;
   editingExistingImageUrl = null;
+  varietySubitems = [];
+
+  const isVariety = item ? !!item.isVariety : newItemStatus === "variety";
+  applyVarietyMode(isVariety);
 
   if (item) {
-    document.getElementById("item-modal-title").textContent = "Edit Item";
+    document.getElementById("item-modal-title").textContent =
+      isVariety ? "Edit Variety Box" : "Edit Item";
     editingItemId = item.id;
     document.getElementById("item-title").value = item.title;
     document.getElementById("item-ingredients").value = item.ingredients;
@@ -102,11 +135,23 @@ function openItemModal(item = null) {
       photoPreview.hidden = false;
     }
     (item.variants || []).forEach((v) => variantsContainer.appendChild(variantRowTemplate(v)));
+    if (isVariety) {
+      varietySubitems = (item.subitems || []).map((s) => ({ ...s }));
+    }
   } else {
-    document.getElementById("item-modal-title").textContent =
-      newItemStatus === "private" ? "Add Custom Order" : "Add Item";
+    const titles = {
+      private: "Add Custom Order",
+      component: "Add Box Ingredient",
+      variety: "Add Variety Box",
+    };
+    document.getElementById("item-modal-title").textContent = titles[newItemStatus] || "Add Item";
     editingItemId = null;
     variantsContainer.appendChild(variantRowTemplate());
+  }
+
+  if (isVariety) {
+    refreshSubitemPickerOptions();
+    renderVarietySubitems();
   }
 
   itemModal.hidden = false;
@@ -121,11 +166,90 @@ document.getElementById("add-item-btn").addEventListener("click", () => {
   newItemStatus = "visible";
   openItemModal();
 });
+document.getElementById("add-component-btn").addEventListener("click", () => {
+  newItemStatus = "component";
+  openItemModal();
+});
+document.getElementById("add-variety-btn").addEventListener("click", () => {
+  newItemStatus = "variety";
+  openItemModal();
+});
 document.getElementById("add-custom-order-btn").addEventListener("click", () => {
   newItemStatus = "private";
   openItemModal();
 });
 document.getElementById("item-cancel-btn").addEventListener("click", closeItemModal);
+
+// ---------- Variety box: subitem picker ----------
+// Items that can go inside a box: anything that isn't itself a variety box and
+// isn't a private custom order. That's regular menu items (shown or hidden) and
+// box ingredients (components).
+function boxCandidateItems() {
+  return allItemsCache
+    .filter((i) => !i.isVariety && i.status !== "private")
+    .filter((i) => Array.isArray(i.variants) && i.variants.length > 0)
+    .sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+}
+
+function refreshSubitemPickerOptions() {
+  const candidates = boxCandidateItems();
+  varietySubitemSelect.innerHTML = candidates.length
+    ? candidates.map((i) => `<option value="${i.id}">${escHtml(i.title)}</option>`).join("")
+    : '<option value="">No items yet — add one above first</option>';
+  refreshSubitemVariantOptions();
+}
+
+// When the chosen item changes, show that item's variants to prepick from.
+function refreshSubitemVariantOptions() {
+  const item = allItemsCache.find((i) => i.id === varietySubitemSelect.value);
+  const variants = item ? item.variants || [] : [];
+  varietySubitemVariant.innerHTML = variants
+    .map((v) => `<option value="${v.id}">${escHtml(v.label)}</option>`)
+    .join("");
+}
+
+varietySubitemSelect.addEventListener("change", refreshSubitemVariantOptions);
+
+document.getElementById("variety-subitem-add-btn").addEventListener("click", () => {
+  const itemId = varietySubitemSelect.value;
+  const variantId = varietySubitemVariant.value;
+  if (!itemId || !variantId) return;
+  // Each item can appear once per box — adding it again just updates which
+  // variant is prepicked.
+  const existing = varietySubitems.find((s) => s.itemId === itemId);
+  if (existing) {
+    existing.variantId = variantId;
+  } else {
+    varietySubitems.push({ itemId, variantId });
+  }
+  renderVarietySubitems();
+});
+
+function renderVarietySubitems() {
+  if (varietySubitems.length === 0) {
+    varietySubitemsListEl.innerHTML =
+      '<p class="admin-gallery-hint">No options added yet.</p>';
+    return;
+  }
+  varietySubitemsListEl.innerHTML = "";
+  varietySubitems.forEach((sub) => {
+    const item = allItemsCache.find((i) => i.id === sub.itemId);
+    const variant = item && (item.variants || []).find((v) => v.id === sub.variantId);
+    const label = item ? item.title : "(deleted item)";
+    const variantLabel = variant ? variant.label : "(variant missing)";
+    const row = document.createElement("div");
+    row.className = "variety-subitem-row";
+    row.innerHTML = `
+      <span>${escHtml(label)} <em>(${escHtml(variantLabel)})</em></span>
+      <button type="button" class="btn-tiny danger" title="Remove">&times;</button>
+    `;
+    row.querySelector("button").addEventListener("click", () => {
+      varietySubitems = varietySubitems.filter((s) => s.itemId !== sub.itemId);
+      renderVarietySubitems();
+    });
+    varietySubitemsListEl.appendChild(row);
+  });
+}
 
 // Click the dimmed backdrop (but not the dialog itself) to dismiss.
 itemModal.addEventListener("click", (e) => {
@@ -144,12 +268,19 @@ photoInput.addEventListener("change", () => {
 });
 
 function collectVariants() {
-  return Array.from(variantsContainer.querySelectorAll(".variant-row")).map((row) => ({
-    id: row.dataset.variantId,
-    label: row.querySelector(".variant-label").value.trim(),
-    price: parseFloat(row.querySelector(".variant-price").value),
-    maxQty: parseInt(row.querySelector(".variant-maxqty").value, 10),
-  }));
+  return Array.from(variantsContainer.querySelectorAll(".variant-row")).map((row) => {
+    const variant = {
+      id: row.dataset.variantId,
+      label: row.querySelector(".variant-label").value.trim(),
+      price: parseFloat(row.querySelector(".variant-price").value),
+      maxQty: parseInt(row.querySelector(".variant-maxqty").value, 10),
+    };
+    // Variety boxes carry how many cookies each size holds.
+    if (editingIsVariety) {
+      variant.chooseCount = parseInt(row.querySelector(".variant-choosecount").value, 10);
+    }
+    return variant;
+  });
 }
 
 itemForm.addEventListener("submit", async (e) => {
@@ -159,9 +290,33 @@ itemForm.addEventListener("submit", async (e) => {
   const variants = collectVariants();
 
   if (variants.length === 0) {
-    alert("Add at least one variant (quantity + price).");
+    alert(editingIsVariety ? "Add at least one box size." : "Add at least one variant (quantity + price).");
     return;
   }
+
+  // Variety boxes need a pick count per size and at least two cookies to choose
+  // between, or the picker is meaningless.
+  if (editingIsVariety) {
+    const badSize = variants.find((v) => !Number.isInteger(v.chooseCount) || v.chooseCount < 1);
+    if (badSize) {
+      alert("Give each box size a pick count (how many cookies that box holds).");
+      return;
+    }
+    if (varietySubitems.length < 2) {
+      alert("Add at least two cookie options for customers to choose from.");
+      return;
+    }
+  }
+
+  const extra = editingIsVariety
+    ? {
+        isVariety: true,
+        subitems: varietySubitems.map((s) => ({ itemId: s.itemId, variantId: s.variantId })),
+      }
+    : {};
+  // A box is a normal visible menu item under the hood; "variety" is only the
+  // builder mode, not a stored status.
+  const createStatus = newItemStatus === "variety" ? "visible" : newItemStatus;
 
   const saveBtn = itemForm.querySelector('button[type="submit"]');
   saveBtn.disabled = true;
@@ -177,7 +332,8 @@ itemForm.addEventListener("submit", async (e) => {
         ingredients,
         variants,
         imageUrl: null,
-        status: newItemStatus,
+        status: createStatus,
+        ...extra,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -196,6 +352,7 @@ itemForm.addEventListener("submit", async (e) => {
       ingredients,
       variants,
       imageUrl,
+      ...extra,
       updatedAt: serverTimestamp(),
     });
 
@@ -274,22 +431,37 @@ async function seedStarterMenu() {
 // handlers. Shared by both the regular-menu and custom-order tables.
 function buildItemRow(item) {
   const variantSummary = (item.variants || [])
-    .map(
-      (v) =>
-        `<span class="variant-chip">${v.label} &middot; $${Number(v.price).toFixed(2)} <em>max ${v.maxQty}</em></span>`
-    )
+    .map((v) => {
+      // For a variety box, each "variant" is a size: show its pick count.
+      const detail = item.isVariety
+        ? `<em>pick ${v.chooseCount}</em>`
+        : `<em>max ${v.maxQty}</em>`;
+      return `<span class="variant-chip">${v.label} &middot; $${Number(v.price).toFixed(2)} ${detail}</span>`;
+    })
     .join("");
 
   const isVisible = item.status === "visible";
   const isPrivate = item.status === "private";
-  const badge = isPrivate
-    ? '<span class="admin-status-badge private">Link only</span>'
-    : `<span class="admin-status-badge ${item.status}">${isVisible ? "Shown" : "Hidden"}</span>`;
-  // Private custom orders have no Hide/Show (they're never on the menu);
-  // instead they get a Copy Link button for the shareable URL.
-  const firstAction = isPrivate
-    ? '<button class="btn-tiny" data-action="copylink">Copy Link</button>'
-    : `<button class="btn-tiny" data-action="toggle">${isVisible ? "Hide" : "Show"}</button>`;
+  const isComponent = item.status === "component";
+
+  let badge;
+  if (isPrivate) {
+    badge = '<span class="admin-status-badge private">Link only</span>';
+  } else if (isComponent) {
+    badge = '<span class="admin-status-badge private">Box ingredient</span>';
+  } else {
+    badge = `<span class="admin-status-badge ${item.status}">${isVisible ? "Shown" : "Hidden"}</span>`;
+  }
+  const varietyBadge = item.isVariety ? '<span class="admin-status-badge variety">Box</span> ' : "";
+
+  // Private custom orders get a Copy Link button. Components and custom orders
+  // are never on the menu, so they have no Hide/Show toggle.
+  let firstAction = "";
+  if (isPrivate) {
+    firstAction = '<button class="btn-tiny" data-action="copylink">Copy Link</button>';
+  } else if (!isComponent) {
+    firstAction = `<button class="btn-tiny" data-action="toggle">${isVisible ? "Hide" : "Show"}</button>`;
+  }
 
   const row = document.createElement("tr");
   row.className = item.status === "hidden" ? "row-hidden" : "";
@@ -300,7 +472,7 @@ function buildItemRow(item) {
       <div class="item-ingredients">${item.ingredients || ""}</div>
     </td>
     <td><div class="variant-chips">${variantSummary}</div></td>
-    <td class="col-status">${badge}</td>
+    <td class="col-status">${varietyBadge}${badge}</td>
     <td class="col-actions">
       <div class="row-actions">
         ${firstAction}
@@ -343,9 +515,14 @@ function buildItemRow(item) {
   }
 
   row.querySelector('[data-action="delete"]').addEventListener("click", async (e) => {
-    const warning = item.status === "private"
-      ? `Permanently delete the custom order "${item.title}"?\n\nThis cannot be undone and its shareable link will stop working.`
-      : `Permanently delete "${item.title}"?\n\nThis cannot be undone. If you just want to take it off the menu for now, use Hide instead.`;
+    let warning;
+    if (item.status === "private") {
+      warning = `Permanently delete the custom order "${item.title}"?\n\nThis cannot be undone and its shareable link will stop working.`;
+    } else if (item.status === "component") {
+      warning = `Permanently delete the box ingredient "${item.title}"?\n\nThis cannot be undone. Any variety box that offers it will stop showing it.`;
+    } else {
+      warning = `Permanently delete "${item.title}"?\n\nThis cannot be undone. If you just want to take it off the menu for now, use Hide instead.`;
+    }
     if (!confirm(warning)) return;
     e.currentTarget.disabled = true;
     // Starter-menu items reference site-hosted images and have no Storage
@@ -386,13 +563,21 @@ function renderItemTable(container, items) {
 
 async function loadItems() {
   itemsListEl.innerHTML = "<p>Loading…</p>";
+  if (componentsListEl) componentsListEl.innerHTML = "";
   if (customOrdersListEl) customOrdersListEl.innerHTML = "";
   const snap = await getDocs(collection(db, "items"));
   const items = snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))
     .sort((a, b) => (a.title || "").localeCompare(b.title || ""));
 
-  const regular = items.filter((i) => i.status !== "private");
+  // Cache for the variety-box subitem picker, which offers these without a
+  // second fetch.
+  allItemsCache = items;
+
+  // Regular menu = visible/hidden items and variety boxes (both show on the
+  // menu). Components and private custom orders live in their own sections.
+  const regular = items.filter((i) => i.status !== "private" && i.status !== "component");
+  const components = items.filter((i) => i.status === "component");
   const custom = items.filter((i) => i.status === "private");
 
   // ----- Regular menu items -----
@@ -417,6 +602,26 @@ async function loadItems() {
       `<strong>${hiddenCount}</strong> hidden (saved for later)`;
     itemsListEl.appendChild(summary);
     renderItemTable(itemsListEl, regular);
+  }
+
+  // ----- Box ingredients (components, menu-hidden) -----
+  if (componentsListEl) {
+    componentsListEl.innerHTML = "";
+    if (components.length === 0) {
+      componentsListEl.innerHTML = `
+        <p class="admin-items-summary">No box ingredients yet. Click
+        &ldquo;+ Add Component&rdquo; to create a cookie that's only sold inside
+        a variety box.</p>
+      `;
+    } else {
+      const summary = document.createElement("p");
+      summary.className = "admin-items-summary";
+      summary.innerHTML =
+        `<strong>${components.length}</strong> box ingredient${components.length === 1 ? "" : "s"} ` +
+        `&middot; available to add inside variety boxes`;
+      componentsListEl.appendChild(summary);
+      renderItemTable(componentsListEl, components);
+    }
   }
 
   // ----- Custom orders (private, link-only) -----
@@ -516,7 +721,14 @@ function renderOrders() {
   ordersListEl.innerHTML = "";
   visible.forEach((order) => {
     const lines = (order.lineItems || [])
-      .map((li) => `<div>${li.quantity}&times; ${li.itemTitle} (${li.variantLabel}) — $${li.lineTotal.toFixed(2)}</div>`)
+      .map((li) => {
+        const picks = (li.selections || [])
+          .filter((s) => s.quantity > 0)
+          .map((s) => `${s.quantity} ${s.title}`)
+          .join(" · ");
+        const picksLine = picks ? `<div class="admin-order-line-picks">${picks}</div>` : "";
+        return `<div>${li.quantity}&times; ${li.itemTitle} (${li.variantLabel}) — $${li.lineTotal.toFixed(2)}${picksLine}</div>`;
+      })
       .join("");
 
     const createdAt = order.createdAt?.toDate ? order.createdAt.toDate().toLocaleString() : "";

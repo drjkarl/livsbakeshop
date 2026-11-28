@@ -76,7 +76,7 @@ let newItemStatus = "visible";
 // Whether the modal is currently building a variety box (picks-from-options),
 // as opposed to a normal single item.
 let editingIsVariety = false;
-// Whether the modal is editing a box ingredient (component). Components only
+// Whether the modal is editing a variety component. Components only
 // need a label per option — no price or max quantity, since they're never sold
 // on their own and a box's price lives on the box.
 let editingIsComponent = false;
@@ -154,7 +154,7 @@ function openItemModal(item = null) {
   } else {
     const titles = {
       private: "Add Custom Order",
-      component: "Add Box Ingredient",
+      component: "Add Variety Component",
       variety: "Add Variety Box",
     };
     document.getElementById("item-modal-title").textContent = titles[newItemStatus] || "Add Item";
@@ -196,7 +196,7 @@ document.getElementById("item-cancel-btn").addEventListener("click", closeItemMo
 // ---------- Variety box: subitem picker ----------
 // Items that can go inside a box: anything that isn't itself a variety box and
 // isn't a private custom order. That's regular menu items (shown or hidden) and
-// box ingredients (components).
+// variety components.
 function boxCandidateItems() {
   return allItemsCache
     .filter((i) => !i.isVariety && i.status !== "private")
@@ -489,7 +489,7 @@ function buildItemRow(item) {
   if (isPrivate) {
     badge = '<span class="admin-status-badge private">Link only</span>';
   } else if (isComponent) {
-    badge = '<span class="admin-status-badge private">Box ingredient</span>';
+    badge = '<span class="admin-status-badge private">Variety component</span>';
   } else {
     badge = `<span class="admin-status-badge ${item.status}">${isVisible ? "Shown" : "Hidden"}</span>`;
   }
@@ -560,7 +560,7 @@ function buildItemRow(item) {
     if (item.status === "private") {
       warning = `Permanently delete the custom order "${item.title}"?\n\nThis cannot be undone and its shareable link will stop working.`;
     } else if (item.status === "component") {
-      warning = `Permanently delete the box ingredient "${item.title}"?\n\nThis cannot be undone. Any variety box that offers it will stop showing it.`;
+      warning = `Permanently delete the variety component "${item.title}"?\n\nThis cannot be undone. Any variety box that offers it will stop showing it.`;
     } else {
       warning = `Permanently delete "${item.title}"?\n\nThis cannot be undone. If you just want to take it off the menu for now, use Hide instead.`;
     }
@@ -645,12 +645,12 @@ async function loadItems() {
     renderItemTable(itemsListEl, regular);
   }
 
-  // ----- Box ingredients (components, menu-hidden) -----
+  // ----- Variety components (menu-hidden) -----
   if (componentsListEl) {
     componentsListEl.innerHTML = "";
     if (components.length === 0) {
       componentsListEl.innerHTML = `
-        <p class="admin-items-summary">No box ingredients yet. Click
+        <p class="admin-items-summary">No variety components yet. Click
         &ldquo;+ Add Component&rdquo; to create a cookie that's only sold inside
         a variety box.</p>
       `;
@@ -658,7 +658,7 @@ async function loadItems() {
       const summary = document.createElement("p");
       summary.className = "admin-items-summary";
       summary.innerHTML =
-        `<strong>${components.length}</strong> box ingredient${components.length === 1 ? "" : "s"} ` +
+        `<strong>${components.length}</strong> variety component${components.length === 1 ? "" : "s"} ` +
         `&middot; available to add inside variety boxes`;
       componentsListEl.appendChild(summary);
       renderItemTable(componentsListEl, components);

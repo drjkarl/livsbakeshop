@@ -172,19 +172,47 @@ function renderVarietyCard(item) {
 
     const order = document.createElement("div");
     order.className = "menu-card-order menu-variety-order";
+    // The card shows the size + a "Make Selections" button; flavor-picking
+    // happens in a pop-up so the card stays compact.
     order.innerHTML = `
       <select class="menu-variant-select variety-size-select">${sizeOptions}</select>
-      <div class="variety-flavor-list">${flavorBtns}</div>
-      <p class="variety-tally"></p>
-      <button type="button" class="btn btn-primary btn-small add-to-cart-btn" disabled>Add to Cart</button>
+      <button type="button" class="btn btn-primary btn-small variety-make-selections">Make Selections</button>
+      <div class="variety-modal" hidden>
+        <div class="variety-modal-overlay"></div>
+        <div class="variety-modal-content">
+          <button type="button" class="variety-modal-close" aria-label="Close">&times;</button>
+          <h3 class="variety-modal-title">${item.title}</h3>
+          <p class="variety-modal-size"></p>
+          <div class="variety-flavor-list">${flavorBtns}</div>
+          <p class="variety-tally"></p>
+          <button type="button" class="btn btn-primary btn-small add-to-cart-btn" disabled>Add to Cart</button>
+        </div>
+      </div>
     `;
     card.appendChild(order);
 
     const sizeSelect = order.querySelector(".variety-size-select");
+    const makeBtn = order.querySelector(".variety-make-selections");
+    const modal = order.querySelector(".variety-modal");
+    const modalSizeEl = order.querySelector(".variety-modal-size");
     const tallyEl = order.querySelector(".variety-tally");
     const addBtn = order.querySelector(".add-to-cart-btn");
     const flavorEls = Array.from(order.querySelectorAll(".variety-flavor"));
     const selected = new Set();
+
+    function openModal() {
+      modalSizeEl.textContent = sizeSelect.selectedOptions[0].textContent;
+      modal.hidden = false;
+    }
+    function closeModal() {
+      modal.hidden = true;
+    }
+    makeBtn.addEventListener("click", openModal);
+    order.querySelector(".variety-modal-close").addEventListener("click", closeModal);
+    order.querySelector(".variety-modal-overlay").addEventListener("click", closeModal);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !modal.hidden) closeModal();
+    });
 
     function sizeData() {
       const o = sizeSelect.selectedOptions[0];
@@ -297,10 +325,11 @@ function renderVarietyCard(item) {
         selections,
       });
 
-      addBtn.textContent = "Added ✓";
+      closeModal();
       selected.clear();
       refresh();
-      setTimeout(() => (addBtn.textContent = "Add to Cart"), 1200);
+      makeBtn.textContent = "Added ✓";
+      setTimeout(() => (makeBtn.textContent = "Make Selections"), 1400);
     });
 
     // On first load, lock in the first box size's logic — and override any

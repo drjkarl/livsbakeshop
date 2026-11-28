@@ -537,6 +537,50 @@ a { color: var(--color-brown); }
 .variety-tally-head { display: block; }
 .variety-tally-line { display: block; padding-left: 10px; }
 
+/* "Make Selections" opens the flavor picker in a pop-up. */
+.variety-make-selections { width: 100%; }
+.variety-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+.variety-modal-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(74, 52, 56, 0.45);
+}
+.variety-modal-content {
+  position: relative;
+  background: var(--color-white);
+  border-radius: 16px;
+  padding: 24px;
+  width: 100%;
+  max-width: 420px;
+  max-height: 85vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 20px 50px rgba(74, 52, 56, 0.3);
+}
+.variety-modal-close {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  background: none;
+  border: none;
+  font-size: 1.6rem;
+  line-height: 1;
+  color: var(--color-brown-light);
+  cursor: pointer;
+}
+.variety-modal-title { margin: 0; color: var(--color-brown); padding-right: 24px; }
+.variety-modal-size { margin: 0; color: var(--color-brown-light); font-size: 0.9rem; }
+
 .cart-line-selections { color: var(--color-brown-light); font-size: 0.78rem; font-style: italic; }
 
 /* Gallery carousel */

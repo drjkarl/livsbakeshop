@@ -172,19 +172,47 @@ function renderVarietyCard(item) {
 
     const order = document.createElement("div");
     order.className = "menu-card-order menu-variety-order";
+    // The card shows the size + a "Make Selections" button; flavor-picking
+    // happens in a pop-up so the card stays compact.
     order.innerHTML = `
       <select class="menu-variant-select variety-size-select">${sizeOptions}</select>
-      <div class="variety-flavor-list">${flavorBtns}</div>
-      <p class="variety-tally"></p>
-      <button type="button" class="btn btn-primary btn-small add-to-cart-btn" disabled>Add to Cart</button>
+      <button type="button" class="btn btn-primary btn-small variety-make-selections">Make Selections</button>
+      <div class="variety-modal" hidden>
+        <div class="variety-modal-overlay"></div>
+        <div class="variety-modal-content">
+          <button type="button" class="variety-modal-close" aria-label="Close">&times;</button>
+          <h3 class="variety-modal-title">${item.title}</h3>
+          <p class="variety-modal-size"></p>
+          <div class="variety-flavor-list">${flavorBtns}</div>
+          <p class="variety-tally"></p>
+          <button type="button" class="btn btn-primary btn-small add-to-cart-btn" disabled>Add to Cart</button>
+        </div>
+      </div>
     `;
     card.appendChild(order);
 
     const sizeSelect = order.querySelector(".variety-size-select");
+    const makeBtn = order.querySelector(".variety-make-selections");
+    const modal = order.querySelector(".variety-modal");
+    const modalSizeEl = order.querySelector(".variety-modal-size");
     const tallyEl = order.querySelector(".variety-tally");
     const addBtn = order.querySelector(".add-to-cart-btn");
     const flavorEls = Array.from(order.querySelectorAll(".variety-flavor"));
     const selected = new Set();
+
+    function openModal() {
+      modalSizeEl.textContent = sizeSelect.selectedOptions[0].textContent;
+      modal.hidden = false;
+    }
+    function closeModal() {
+      modal.hidden = true;
+    }
+    makeBtn.addEventListener("click", openModal);
+    order.querySelector(".variety-modal-close").addEventListener("click", closeModal);
+    order.querySelector(".variety-modal-overlay").addEventListener("click", closeModal);
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !modal.hidden) closeModal();
+    });
 
     function sizeData() {
       const o = sizeSelect.selectedOptions[0];
@@ -217,27 +245,33 @@ function renderVarietyCard(item) {
       });
 
       let valid = false;
-      let msg;
+      let text = null; // plain-text prompt/hint
+      let html = null; // the itemized "selected" list
       if (!Number.isFinite(total) || total < 1) {
-        msg = "This box isn't available right now — check back soon!";
+        text = "This box isn't available right now — check back soon!";
       } else if (k === 0) {
         const range = pickMin === effMax ? `${pickMin}` : `${pickMin}–${effMax}`;
-        msg = `Choose your flavors — ${total} cookies split evenly across ${range} of them.`;
+        text = `Choose your flavors — ${total} cookies split evenly across ${range} of them.`;
       } else if (k < pickMin) {
-        msg = `Choose at least ${pickMin} flavor${pickMin === 1 ? "" : "s"} (you have ${k}).`;
+        text = `Choose at least ${pickMin} flavor${pickMin === 1 ? "" : "s"} (you have ${k}).`;
       } else if (total % k !== 0) {
         const ok = divisorsInRange(total, pickMin, effMax);
-        msg = `${total} cookies don't split evenly across ${k} flavors — try ${joinList(ok.map(String), "or")}.`;
+        text = `${total} cookies don't split evenly across ${k} flavors — try ${joinList(ok.map(String), "or")}.`;
       } else {
         valid = true;
         const per = total / k;
-        const parts = flavorEls
+        const lines = flavorEls
           .filter((el) => selected.has(el.dataset.itemId))
-          .map((el) => `${per} of ${titleFor(el.dataset.itemId)}`);
-        msg = `You currently have selected ${joinList(parts)}.`;
+          .map((el) => `<span class="variety-tally-line">${per} of ${titleFor(el.dataset.itemId)}</span>`)
+          .join("");
+        html = `<span class="variety-tally-head">You currently have selected:</span>${lines}`;
       }
 
-      tallyEl.textContent = msg;
+      if (html != null) {
+        tallyEl.innerHTML = html;
+      } else {
+        tallyEl.textContent = text;
+      }
       tallyEl.classList.toggle("is-complete", valid);
       addBtn.disabled = !valid;
     }
@@ -291,10 +325,11 @@ function renderVarietyCard(item) {
         selections,
       });
 
-      addBtn.textContent = "Added ✓";
+      closeModal();
       selected.clear();
       refresh();
-      setTimeout(() => (addBtn.textContent = "Add to Cart"), 1200);
+      makeBtn.textContent = "Added ✓";
+      setTimeout(() => (makeBtn.textContent = "Make Selections"), 1400);
     });
 
     // On first load, lock in the first box size's logic — and override any

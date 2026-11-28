@@ -317,37 +317,49 @@ body.admin-dashboard-body {
   background: var(--color-cream);
 }
 #item-photo-preview { width: 100%; max-width: 160px; border-radius: 10px; object-fit: cover; }
+/* A variant stacks a main line (label/price/max) and, for variety boxes, a
+   second line with the Pick Min/Max flavor bounds. */
 .variant-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.variant-row-line {
   display: grid;
   grid-template-columns: 1fr 1fr 0.9fr 1.4fr auto;
   gap: 8px;
   align-items: center;
 }
-/* The per-size "pick count" input only exists for variety boxes. */
-.variant-choosecount-wrap { display: none; }
-#variants-container.variety-mode .variant-row {
-  grid-template-columns: 0.9fr 0.9fr 0.8fr 1.3fr 1fr auto;
+
+/* Pick Min/Max second line — variety boxes only. */
+.variant-row-picks { display: none; }
+#variants-container.variety-mode .variant-row-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  max-width: 380px;
 }
-#variants-container.variety-mode .variant-choosecount-wrap { display: block; }
 
 /* Components only need a label per option — no price or max quantity. */
 #variants-container.component-mode .variant-price-wrap,
 #variants-container.component-mode .variant-maxqty-wrap { display: none; }
-#variants-container.component-mode .variant-row {
+#variants-container.component-mode .variant-row-line {
   grid-template-columns: 1fr 1fr auto;
 }
 
 /* Let the grid's fr columns shrink below the inputs' intrinsic width instead
    of overflowing the modal. */
-.variant-row > * { min-width: 0; }
+.variant-row-line > *,
+.variant-row-picks > * { min-width: 0; }
 
-/* In-field labels: a "$" and "Pick #" before the number, "Max Quantity" after.
-   They're decorative only — the stored value stays a plain number. `position`
-   only — no `display`, so the hide rules above (display:none) still win and
-   grid blockifies these spans anyway. */
+/* In-field labels: a "$" before the price, "Max Quantity" after the max qty,
+   and "Pick Max #" / "Pick Min #" before the flavor bounds. Decorative only —
+   the stored values stay plain numbers. `position` only (no `display`) so grid
+   still blockifies these spans. */
 .variant-price-wrap,
 .variant-maxqty-wrap,
-.variant-choosecount-wrap { position: relative; }
+.variant-pickmax-wrap,
+.variant-pickmin-wrap { position: relative; }
 .money-prefix,
 .field-affix {
   position: absolute;
@@ -362,7 +374,8 @@ body.admin-dashboard-body {
 .field-suffix { right: 10px; }
 .variant-price-wrap .variant-price { padding-left: 20px; }
 .variant-maxqty-wrap .variant-maxqty { padding-right: 82px; }
-.variant-choosecount-wrap .variant-choosecount { padding-left: 48px; }
+.variant-pickmax-wrap .variant-pickmax,
+.variant-pickmin-wrap .variant-pickmin { padding-left: 84px; }
 .variant-row input {
   width: 100%;
   box-sizing: border-box;

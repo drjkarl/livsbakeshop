@@ -102,17 +102,24 @@ function variantRowTemplate(variant = {}) {
   row.className = "variant-row";
   row.dataset.variantId = variant.id || crypto.randomUUID();
   const { quantity: labelQty, tag: labelTag } = splitLabel(variant);
-  // Price/max-qty are hidden for components and choose-count is shown only for
-  // variety boxes (CSS keys off the container's mode class). None carry the
-  // native `required` attribute — a hidden required input would block submit —
-  // so the submit handler validates the fields that the current mode needs.
+  // Main line = label + price + max quantity (price/max hidden for components).
+  // Second line (variety boxes only) = Pick Max # / Pick Min #, the bounds on
+  // how many different flavors a customer may choose. None carry the native
+  // `required` attribute — a hidden required input would block submit — so the
+  // submit handler validates the fields that the current mode needs.
+  const pickMaxVal = variant.pickMax ?? variant.chooseCount ?? "";
   row.innerHTML = `
-    <input type="text" class="variant-label-qty" placeholder="Qty (e.g. 12)" value="${labelQty}">
-    <input type="text" class="variant-label-tag" placeholder="Tag (e.g. count)" value="${labelTag}">
-    <span class="variant-price-wrap"><span class="money-prefix">$</span><input type="number" class="variant-price" placeholder="0.00" step="0.01" min="0" value="${variant.price ?? ""}"></span>
-    <span class="variant-maxqty-wrap"><input type="number" class="variant-maxqty" min="1" value="${variant.maxQty ?? 5}"><span class="field-affix field-suffix">Max Quantity</span></span>
-    <span class="variant-choosecount-wrap"><span class="field-affix field-prefix">Pick #</span><input type="number" class="variant-choosecount" min="1" value="${variant.chooseCount ?? ""}"></span>
-    <button type="button" class="variant-remove-btn" title="Remove variant">&times;</button>
+    <div class="variant-row-line">
+      <input type="text" class="variant-label-qty" placeholder="Qty (e.g. 12)" value="${labelQty}">
+      <input type="text" class="variant-label-tag" placeholder="Tag (e.g. count)" value="${labelTag}">
+      <span class="variant-price-wrap"><span class="money-prefix">$</span><input type="number" class="variant-price" placeholder="0.00" step="0.01" min="0" value="${variant.price ?? ""}"></span>
+      <span class="variant-maxqty-wrap"><input type="number" class="variant-maxqty" min="1" value="${variant.maxQty ?? 5}"><span class="field-affix field-suffix">Max Quantity</span></span>
+      <button type="button" class="variant-remove-btn" title="Remove variant">&times;</button>
+    </div>
+    <div class="variant-row-picks">
+      <span class="variant-pickmax-wrap"><span class="field-affix field-prefix">Pick Max #</span><input type="number" class="variant-pickmax" min="1" value="${pickMaxVal}"></span>
+      <span class="variant-pickmin-wrap"><span class="field-affix field-prefix">Pick Min #</span><input type="number" class="variant-pickmin" min="1" value="${variant.pickMin ?? ""}"></span>
+    </div>
   `;
   row.querySelector(".variant-remove-btn").addEventListener("click", () => row.remove());
   return row;
@@ -311,12 +318,25 @@ function collectVariants() {
       variant.price = parseFloat(row.querySelector(".variant-price").value);
       variant.maxQty = parseInt(row.querySelector(".variant-maxqty").value, 10);
     }
-    // Variety boxes carry how many cookies each size holds.
+    // Variety boxes bound how many different flavors a customer may choose.
+    // Pick Min defaults to 1 when left blank.
     if (editingIsVariety) {
-      variant.chooseCount = parseInt(row.querySelector(".variant-choosecount").value, 10);
+      variant.pickMax = parseInt(row.querySelector(".variant-pickmax").value, 10);
+      const pmin = parseInt(row.querySelector(".variant-pickmin").value, 10);
+      variant.pickMin = Number.isInteger(pmin) && pmin >= 1 ? pmin : 1;
     }
     return variant;
   });
+}
+
+// Divisors of `total` that fall within [lo, hi] — the flavor counts that split
+// `total` evenly. Used to validate box configs and to guide the customer.
+function divisorsInRange(total, lo, hi) {
+  const out = [];
+  for (let d = Math.max(1, lo); d <= hi; d++) {
+    if (total % d === 0) out.push(d);
+  }
+  return out;
 }
 
 itemForm.addEventListener("submit", async (e) => {
@@ -356,17 +376,42 @@ itemForm.addEventListener("submit", async (e) => {
     }
   }
 
-  // Variety boxes need a pick count per size and at least two cookies to choose
-  // between, or the picker is meaningless.
+  // Variety boxes: need options to choose from, and each box size must have a
+  // numeric total plus a pick range that can actually be split evenly.
   if (editingIsVariety) {
-    const badSize = variants.find((v) => !Number.isInteger(v.chooseCount) || v.chooseCount < 1);
-    if (badSize) {
-      alert("Give each box size a pick count (how many cookies that box holds).");
-      return;
-    }
-    if (varietySubitems.length < 2) {
+    const flavorCount = varietySubitems.length;
+    if (flavorCount < 2) {
       alert("Add at least two cookie options for customers to choose from.");
       return;
+    }
+    for (const v of variants) {
+      const name = v.label || "(unnamed box size)";
+      const total = parseInt(v.labelQuantity, 10);
+      // Label Quantity is the number of cookies in the box, so it must be a
+      // clean number for a variety box (regular items/components can be text).
+      if (!Number.isInteger(total) || total < 1 || String(total) !== v.labelQuantity) {
+        alert(`Box size "${name}" needs a numeric Label Quantity — the total number of cookies in the box, e.g. 12.`);
+        return;
+      }
+      if (!Number.isInteger(v.pickMax) || v.pickMax < 1) {
+        alert(`Box size "${name}" needs a Pick Max # of at least 1.`);
+        return;
+      }
+      if (v.pickMin > v.pickMax) {
+        alert(`Box size "${name}": Pick Min # can't be larger than Pick Max #.`);
+        return;
+      }
+      if (v.pickMin > flavorCount) {
+        alert(`Box size "${name}": Pick Min # (${v.pickMin}) is more than the ${flavorCount} cookie options you've added.`);
+        return;
+      }
+      // Customers can pick at most as many flavors as exist.
+      const hi = Math.min(v.pickMax, flavorCount);
+      const valid = divisorsInRange(total, v.pickMin, hi);
+      if (valid.length === 0) {
+        alert(`Box size "${name}": ${total} can't be split evenly across any allowed number of flavors (${v.pickMin}–${hi}). Pick a Min/Max range that includes a number that divides ${total} evenly.`);
+        return;
+      }
     }
   }
 
@@ -498,9 +543,9 @@ function buildItemRow(item) {
       if (item.status === "component") {
         return `<span class="variant-chip">${v.label}</span>`;
       }
-      // For a variety box, each "variant" is a size: show its pick count.
+      // For a variety box, each "variant" is a size: show its flavor range.
       const detail = item.isVariety
-        ? `<em>pick ${v.chooseCount}</em>`
+        ? `<em>pick ${v.pickMin ?? 1}&ndash;${v.pickMax ?? v.chooseCount ?? "?"}</em>`
         : `<em>max ${v.maxQty}</em>`;
       return `<span class="variant-chip">${v.label} &middot; $${Number(v.price).toFixed(2)} ${detail}</span>`;
     })

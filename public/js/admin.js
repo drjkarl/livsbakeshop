@@ -96,7 +96,7 @@ function variantRowTemplate(variant = {}) {
   // so the submit handler validates the fields that the current mode needs.
   row.innerHTML = `
     <input type="text" class="variant-label" placeholder="Label (e.g. 12 count)" value="${variant.label || ""}" required>
-    <input type="number" class="variant-price" placeholder="Price" step="0.01" min="0" value="${variant.price ?? ""}">
+    <span class="variant-price-wrap"><span class="money-prefix">$</span><input type="number" class="variant-price" placeholder="0.00" step="0.01" min="0" value="${variant.price ?? ""}"></span>
     <input type="number" class="variant-maxqty" placeholder="Max qty" min="1" value="${variant.maxQty ?? 5}">
     <input type="number" class="variant-choosecount" placeholder="Pick #" min="1" value="${variant.chooseCount ?? ""}">
     <button type="button" class="variant-remove-btn" title="Remove variant">&times;</button>

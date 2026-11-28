@@ -328,11 +328,23 @@ body.admin-dashboard-body {
 #variants-container.variety-mode .variant-choosecount { display: block; }
 
 /* Components only need a label per option — no price or max quantity. */
-#variants-container.component-mode .variant-price,
+#variants-container.component-mode .variant-price-wrap,
 #variants-container.component-mode .variant-maxqty { display: none; }
 #variants-container.component-mode .variant-row {
   grid-template-columns: 1fr auto;
 }
+
+/* A "$" shown inside the price box (the value itself stays a plain number). */
+.variant-price-wrap { position: relative; display: block; }
+.variant-price-wrap .money-prefix {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-brown-light);
+  pointer-events: none;
+}
+.variant-price-wrap .variant-price { width: 100%; padding-left: 20px; }
 .variant-row input {
   font-family: var(--font-body);
   padding: 8px 10px;

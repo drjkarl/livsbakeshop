@@ -76,6 +76,10 @@ let newItemStatus = "visible";
 // Whether the modal is currently building a variety box (picks-from-options),
 // as opposed to a normal single item.
 let editingIsVariety = false;
+// Whether the modal is editing a box ingredient (component). Components only
+// need a label per option — no price or max quantity, since they're never sold
+// on their own and a box's price lives on the box.
+let editingIsComponent = false;
 // Working list of {itemId, variantId} for the box being edited.
 let varietySubitems = [];
 // Every item, cached by loadItems so the subitem picker can offer them without
@@ -86,12 +90,14 @@ function variantRowTemplate(variant = {}) {
   const row = document.createElement("div");
   row.className = "variant-row";
   row.dataset.variantId = variant.id || crypto.randomUUID();
-  // The "choose count" input only applies to variety boxes (how many cookies
-  // this box size holds); CSS hides it unless the container is in variety mode.
+  // Price/max-qty are hidden for components and choose-count is shown only for
+  // variety boxes (CSS keys off the container's mode class). None carry the
+  // native `required` attribute — a hidden required input would block submit —
+  // so the submit handler validates the fields that the current mode needs.
   row.innerHTML = `
     <input type="text" class="variant-label" placeholder="Label (e.g. 12 count)" value="${variant.label || ""}" required>
-    <input type="number" class="variant-price" placeholder="Price" step="0.01" min="0" value="${variant.price ?? ""}" required>
-    <input type="number" class="variant-maxqty" placeholder="Max qty" min="1" value="${variant.maxQty ?? 5}" required>
+    <input type="number" class="variant-price" placeholder="Price" step="0.01" min="0" value="${variant.price ?? ""}">
+    <input type="number" class="variant-maxqty" placeholder="Max qty" min="1" value="${variant.maxQty ?? 5}">
     <input type="number" class="variant-choosecount" placeholder="Pick #" min="1" value="${variant.chooseCount ?? ""}">
     <button type="button" class="variant-remove-btn" title="Remove variant">&times;</button>
   `;
@@ -103,13 +109,19 @@ document.getElementById("add-variant-btn").addEventListener("click", () => {
   variantsContainer.appendChild(variantRowTemplate());
 });
 
-// Reflect the current mode (normal vs variety) across the modal's chrome: the
-// variants heading, whether per-size "pick count" inputs show, and whether the
-// subitem picker is visible.
-function applyVarietyMode(isVariety) {
+// Reflect the current mode across the modal's chrome: the variants heading,
+// which per-row inputs show (components drop price/max-qty; variety boxes add a
+// pick count), and whether the subitem picker is visible.
+function applyModalMode(isVariety, isComponent) {
   editingIsVariety = isVariety;
+  editingIsComponent = isComponent;
   variantsContainer.classList.toggle("variety-mode", isVariety);
-  variantsHeading.textContent = isVariety ? "Box Sizes" : "Quantities & Pricing";
+  variantsContainer.classList.toggle("component-mode", isComponent);
+  variantsHeading.textContent = isVariety
+    ? "Box Sizes"
+    : isComponent
+    ? "Options"
+    : "Quantities & Pricing";
   varietyFields.hidden = !isVariety;
 }
 
@@ -121,7 +133,8 @@ function openItemModal(item = null) {
   varietySubitems = [];
 
   const isVariety = item ? !!item.isVariety : newItemStatus === "variety";
-  applyVarietyMode(isVariety);
+  const isComponent = item ? item.status === "component" : newItemStatus === "component";
+  applyModalMode(isVariety, isComponent);
 
   if (item) {
     document.getElementById("item-modal-title").textContent =
@@ -272,9 +285,13 @@ function collectVariants() {
     const variant = {
       id: row.dataset.variantId,
       label: row.querySelector(".variant-label").value.trim(),
-      price: parseFloat(row.querySelector(".variant-price").value),
-      maxQty: parseInt(row.querySelector(".variant-maxqty").value, 10),
     };
+    // Components are picked inside a box at the box's price, so they carry no
+    // price or max quantity — just a label.
+    if (!editingIsComponent) {
+      variant.price = parseFloat(row.querySelector(".variant-price").value);
+      variant.maxQty = parseInt(row.querySelector(".variant-maxqty").value, 10);
+    }
     // Variety boxes carry how many cookies each size holds.
     if (editingIsVariety) {
       variant.chooseCount = parseInt(row.querySelector(".variant-choosecount").value, 10);
@@ -290,8 +307,28 @@ itemForm.addEventListener("submit", async (e) => {
   const variants = collectVariants();
 
   if (variants.length === 0) {
-    alert(editingIsVariety ? "Add at least one box size." : "Add at least one variant (quantity + price).");
+    const msg = editingIsVariety
+      ? "Add at least one box size."
+      : editingIsComponent
+      ? "Add at least one option."
+      : "Add at least one variant (quantity + price).";
+    alert(msg);
     return;
+  }
+
+  // Price/max-qty don't apply to components; everything else needs a valid
+  // price and max quantity per row (the inputs aren't natively `required`).
+  if (!editingIsComponent) {
+    const badPrice = variants.find((v) => !Number.isFinite(v.price) || v.price < 0);
+    if (badPrice) {
+      alert("Give each row a price (0 or more).");
+      return;
+    }
+    const badQty = variants.find((v) => !Number.isInteger(v.maxQty) || v.maxQty < 1);
+    if (badQty) {
+      alert("Give each row a max quantity of at least 1.");
+      return;
+    }
   }
 
   // Variety boxes need a pick count per size and at least two cookies to choose
@@ -432,6 +469,10 @@ async function seedStarterMenu() {
 function buildItemRow(item) {
   const variantSummary = (item.variants || [])
     .map((v) => {
+      // Components carry only a label (no price/qty), so show just that.
+      if (item.status === "component") {
+        return `<span class="variant-chip">${v.label}</span>`;
+      }
       // For a variety box, each "variant" is a size: show its pick count.
       const detail = item.isVariety
         ? `<em>pick ${v.chooseCount}</em>`

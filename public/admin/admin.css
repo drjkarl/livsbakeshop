@@ -326,6 +326,13 @@ body.admin-dashboard-body {
   grid-template-columns: 2fr 1fr 1fr 1fr auto;
 }
 #variants-container.variety-mode .variant-choosecount { display: block; }
+
+/* Components only need a label per option — no price or max quantity. */
+#variants-container.component-mode .variant-price,
+#variants-container.component-mode .variant-maxqty { display: none; }
+#variants-container.component-mode .variant-row {
+  grid-template-columns: 1fr auto;
+}
 .variant-row input {
   font-family: var(--font-body);
   padding: 8px 10px;

@@ -256,9 +256,12 @@ function renderVarietyCard(item) {
       });
     });
 
-    // Changing size can change the total and the bounds; just revalidate the
-    // current flavor selection against the new size.
-    sizeSelect.addEventListener("change", refresh);
+    // Changing size changes the total (and the bounds), so start the flavor
+    // selection over rather than carry picks across a different box.
+    sizeSelect.addEventListener("change", () => {
+      selected.clear();
+      refresh();
+    });
 
     addBtn.addEventListener("click", () => {
       const { total, price, maxQty, label } = sizeData();

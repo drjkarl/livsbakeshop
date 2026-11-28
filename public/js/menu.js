@@ -107,10 +107,29 @@ async function resolveSubitems(subitems) {
   return resolved.filter(Boolean);
 }
 
+// Divisors of `total` within [lo, hi] — the flavor counts that split `total`
+// evenly (the only counts the customer is allowed to check out with).
+function divisorsInRange(total, lo, hi) {
+  const out = [];
+  for (let d = Math.max(1, lo); d <= hi; d++) {
+    if (total % d === 0) out.push(d);
+  }
+  return out;
+}
+
+// "a" / "a and b" / "a, b, and c" (Oxford comma for three or more).
+function joinList(parts, conj = "and") {
+  if (parts.length <= 1) return parts.join("");
+  if (parts.length === 2) return `${parts[0]} ${conj} ${parts[1]}`;
+  return `${parts.slice(0, -1).join(", ")}, ${conj} ${parts[parts.length - 1]}`;
+}
+
 /**
- * A variety box: pick a size (each carries its own flat price and `chooseCount`),
- * then distribute exactly that many picks across the box's cookies. "Add to
- * Cart" stays disabled until the picks match the chosen size's count.
+ * A variety box: pick a size (its Label Quantity is the total number of
+ * cookies), then choose which flavors go in. The total is split evenly across
+ * the chosen flavors, and the customer may pick between the size's Pick Min #
+ * and Pick Max # different flavors — but only counts that divide the total
+ * evenly can be added to the cart.
  */
 function renderVarietyCard(item) {
   const card = document.createElement("div");
@@ -136,23 +155,18 @@ function renderVarietyCard(item) {
     loadingEl.remove();
 
     const sizeOptions = item.variants
-      .map(
-        (v) =>
-          `<option value="${v.id}" data-price="${v.price}" data-maxqty="${v.maxQty}" data-choose="${v.chooseCount}">${v.label} — $${Number(v.price).toFixed(2)}</option>`
-      )
+      .map((v) => {
+        const total = parseInt(v.labelQuantity, 10);
+        return `<option value="${v.id}" data-price="${v.price}" data-maxqty="${v.maxQty}" data-total="${total}" data-pickmin="${v.pickMin ?? 1}" data-pickmax="${v.pickMax ?? ""}">${v.label} — $${Number(v.price).toFixed(2)}</option>`;
+      })
       .join("");
 
-    const pickRows = options
+    const flavorBtns = options
       .map(
         (o) => `
-        <div class="variety-pick-row" data-item-id="${o.itemId}">
-          <span class="variety-pick-name">${o.title}${o.variantLabel ? ` <em>(${o.variantLabel})</em>` : ""}</span>
-          <div class="menu-qty-stepper variety-pick-stepper">
-            <button type="button" class="qty-minus" aria-label="One fewer ${o.title}">&minus;</button>
-            <span class="qty-value">0</span>
-            <button type="button" class="qty-plus" aria-label="One more ${o.title}">+</button>
-          </div>
-        </div>`
+        <button type="button" class="variety-flavor" data-item-id="${o.itemId}" aria-pressed="false">
+          ${o.title}${o.variantLabel ? ` <em>(${o.variantLabel})</em>` : ""}
+        </button>`
       )
       .join("");
 
@@ -160,90 +174,119 @@ function renderVarietyCard(item) {
     order.className = "menu-card-order menu-variety-order";
     order.innerHTML = `
       <select class="menu-variant-select variety-size-select">${sizeOptions}</select>
-      <div class="variety-pick-list">${pickRows}</div>
-      <p class="variety-counter"><span class="variety-picked">0</span> of <span class="variety-needed">0</span> picked</p>
+      <div class="variety-flavor-list">${flavorBtns}</div>
+      <p class="variety-tally"></p>
       <button type="button" class="btn btn-primary btn-small add-to-cart-btn" disabled>Add to Cart</button>
     `;
     card.appendChild(order);
 
     const sizeSelect = order.querySelector(".variety-size-select");
-    const counterPicked = order.querySelector(".variety-picked");
-    const counterNeeded = order.querySelector(".variety-needed");
+    const tallyEl = order.querySelector(".variety-tally");
     const addBtn = order.querySelector(".add-to-cart-btn");
-    const rows = Array.from(order.querySelectorAll(".variety-pick-row"));
+    const flavorEls = Array.from(order.querySelectorAll(".variety-flavor"));
+    const selected = new Set();
 
-    function chooseCount() {
-      return parseInt(sizeSelect.selectedOptions[0].dataset.choose, 10);
+    function sizeData() {
+      const o = sizeSelect.selectedOptions[0];
+      const pickMax = parseInt(o.dataset.pickmax, 10);
+      return {
+        total: parseInt(o.dataset.total, 10),
+        pickMin: parseInt(o.dataset.pickmin, 10) || 1,
+        // No usable max means "as many flavors as exist".
+        pickMax: Number.isInteger(pickMax) && pickMax >= 1 ? pickMax : options.length,
+        price: parseFloat(o.dataset.price),
+        maxQty: parseInt(o.dataset.maxqty, 10),
+        label: o.textContent.split(" — ")[0],
+      };
     }
-    function totalPicked() {
-      return rows.reduce(
-        (sum, r) => sum + parseInt(r.querySelector(".qty-value").textContent, 10),
-        0
-      );
+    function titleFor(itemId) {
+      return (options.find((o) => o.itemId === itemId) || {}).title || "";
     }
-    function resetPicks() {
-      rows.forEach((r) => (r.querySelector(".qty-value").textContent = "0"));
-    }
+
     function refresh() {
-      const picked = totalPicked();
-      const needed = chooseCount();
-      counterPicked.textContent = picked;
-      counterNeeded.textContent = needed;
-      const complete = picked === needed;
-      addBtn.disabled = !complete;
-      order.querySelector(".variety-counter").classList.toggle("is-complete", complete);
+      const { total, pickMin, pickMax } = sizeData();
+      const effMax = Math.min(pickMax, options.length);
+      const k = selected.size;
+
+      // Reflect selection; block selecting more than the cap allows.
+      flavorEls.forEach((el) => {
+        const on = selected.has(el.dataset.itemId);
+        el.classList.toggle("is-selected", on);
+        el.setAttribute("aria-pressed", String(on));
+        el.disabled = !on && k >= effMax;
+      });
+
+      let valid = false;
+      let msg;
+      if (!Number.isFinite(total) || total < 1) {
+        msg = "This box isn't available right now — check back soon!";
+      } else if (k === 0) {
+        const range = pickMin === effMax ? `${pickMin}` : `${pickMin}–${effMax}`;
+        msg = `Choose your flavors — ${total} cookies split evenly across ${range} of them.`;
+      } else if (k < pickMin) {
+        msg = `Choose at least ${pickMin} flavor${pickMin === 1 ? "" : "s"} (you have ${k}).`;
+      } else if (total % k !== 0) {
+        const ok = divisorsInRange(total, pickMin, effMax);
+        msg = `${total} cookies don't split evenly across ${k} flavors — try ${joinList(ok.map(String), "or")}.`;
+      } else {
+        valid = true;
+        const per = total / k;
+        const parts = flavorEls
+          .filter((el) => selected.has(el.dataset.itemId))
+          .map((el) => `${per} of ${titleFor(el.dataset.itemId)}`);
+        msg = `You currently have selected ${joinList(parts)}.`;
+      }
+
+      tallyEl.textContent = msg;
+      tallyEl.classList.toggle("is-complete", valid);
+      addBtn.disabled = !valid;
     }
 
-    // Changing size resets the picks — simpler and less surprising than trying
-    // to carry a half-filled count across a different target.
-    sizeSelect.addEventListener("change", () => {
-      resetPicks();
-      refresh();
+    flavorEls.forEach((el) => {
+      el.addEventListener("click", () => {
+        const id = el.dataset.itemId;
+        if (selected.has(id)) {
+          selected.delete(id);
+        } else {
+          const { pickMax } = sizeData();
+          if (selected.size >= Math.min(pickMax, options.length)) return;
+          selected.add(id);
+        }
+        refresh();
+      });
     });
 
-    rows.forEach((row) => {
-      const valEl = row.querySelector(".qty-value");
-      row.querySelector(".qty-minus").addEventListener("click", () => {
-        const n = parseInt(valEl.textContent, 10);
-        if (n > 0) {
-          valEl.textContent = n - 1;
-          refresh();
-        }
-      });
-      row.querySelector(".qty-plus").addEventListener("click", () => {
-        // Can't pick more than the box holds.
-        if (totalPicked() < chooseCount()) {
-          valEl.textContent = parseInt(valEl.textContent, 10) + 1;
-          refresh();
-        }
-      });
-    });
+    // Changing size can change the total and the bounds; just revalidate the
+    // current flavor selection against the new size.
+    sizeSelect.addEventListener("change", refresh);
 
     addBtn.addEventListener("click", () => {
-      if (totalPicked() !== chooseCount()) return;
+      const { total, price, maxQty, label } = sizeData();
+      const k = selected.size;
+      if (k === 0 || !Number.isFinite(total) || total % k !== 0) return;
+      const per = total / k;
       const opt = sizeSelect.selectedOptions[0];
-      const selections = rows
-        .map((row) => {
-          const qty = parseInt(row.querySelector(".qty-value").textContent, 10);
-          const o = options.find((x) => x.itemId === row.dataset.itemId);
-          return { itemId: o.itemId, variantId: o.variantId, title: o.title, quantity: qty };
-        })
-        .filter((s) => s.quantity > 0);
+      const selections = flavorEls
+        .filter((el) => selected.has(el.dataset.itemId))
+        .map((el) => {
+          const o = options.find((x) => x.itemId === el.dataset.itemId);
+          return { itemId: o.itemId, variantId: o.variantId, title: o.title, quantity: per };
+        });
 
       addToCart({
         itemId: item.id,
         itemTitle: item.title,
         variantId: opt.value,
-        variantLabel: opt.textContent.split(" — ")[0],
-        unitPrice: parseFloat(opt.dataset.price),
-        maxQty: parseInt(opt.dataset.maxqty, 10),
+        variantLabel: label,
+        unitPrice: price,
+        maxQty,
         quantity: 1,
         imageUrl: item.imageUrl || null,
         selections,
       });
 
       addBtn.textContent = "Added ✓";
-      resetPicks();
+      selected.clear();
       refresh();
       setTimeout(() => (addBtn.textContent = "Add to Cart"), 1200);
     });

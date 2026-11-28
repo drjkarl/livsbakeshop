@@ -501,32 +501,39 @@ a { color: var(--color-brown); }
 
 /* Variety box picker */
 .menu-variety-loading { color: var(--color-brown-light); font-size: 0.9rem; margin-top: 14px; }
-.variety-pick-list {
+/* Variety box: tap flavors to toggle them in/out of the box. */
+.variety-flavor-list {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   gap: 8px;
+}
+.variety-flavor {
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  color: var(--color-brown);
+  background: var(--color-white);
   border: 1.5px solid var(--color-cream-dark);
-  border-radius: 10px;
-  padding: 10px 12px;
+  border-radius: 999px;
+  padding: 7px 14px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
-.variety-pick-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+.variety-flavor em { color: var(--color-brown-light); font-style: normal; font-size: 0.78rem; }
+.variety-flavor.is-selected {
+  background: var(--color-blush);
+  border-color: var(--color-blush-dark);
+  color: var(--color-brown);
+  font-weight: 600;
 }
-.variety-pick-name { font-size: 0.9rem; color: var(--color-ink); }
-.variety-pick-name em { color: var(--color-brown-light); font-style: normal; font-size: 0.8rem; }
-.variety-pick-stepper { gap: 10px; }
-.variety-pick-stepper button { width: 26px; height: 26px; }
-.variety-counter {
-  text-align: center;
-  font-size: 0.9rem;
+.variety-flavor.is-selected em { color: var(--color-brown); }
+.variety-flavor:disabled { opacity: 0.4; cursor: not-allowed; }
+.variety-tally {
+  font-size: 0.88rem;
   color: var(--color-brown-light);
   margin: 0;
+  line-height: 1.4;
 }
-.variety-counter.is-complete { color: #1e7b3a; font-weight: 700; }
-.variety-counter .variety-picked { font-weight: 700; }
+.variety-tally.is-complete { color: #1e7b3a; font-weight: 600; }
 
 .cart-line-selections { color: var(--color-brown-light); font-size: 0.78rem; font-style: italic; }
 

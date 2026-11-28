@@ -320,6 +320,12 @@ body.admin-dashboard-body {
   gap: 8px;
   align-items: center;
 }
+/* The per-size "pick count" input only exists for variety boxes. */
+.variant-choosecount { display: none; }
+#variants-container.variety-mode .variant-row {
+  grid-template-columns: 2fr 1fr 1fr 1fr auto;
+}
+#variants-container.variety-mode .variant-choosecount { display: block; }
 .variant-row input {
   font-family: var(--font-body);
   padding: 8px 10px;
@@ -335,6 +341,49 @@ body.admin-dashboard-body {
   line-height: 1;
 }
 .admin-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
+/* Header can hold more than one action button. */
+.admin-panel-header-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+/* "Box" marker on variety items, and modal subheadings. */
+.admin-status-badge.variety { background: #e7e0f5; color: #5b3fa0; }
+.item-modal-subhead {
+  font-family: var(--font-heading);
+  color: var(--color-brown);
+  font-size: 1rem;
+  margin: 18px 0 8px;
+}
+
+/* Variety box: subitem picker */
+.variety-subitem-picker {
+  display: grid;
+  grid-template-columns: 2fr 1fr auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.variety-subitem-picker select {
+  font-family: var(--font-body);
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1.5px solid var(--color-cream-dark);
+}
+.variety-subitem-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--color-cream);
+  border-radius: 8px;
+  margin-bottom: 6px;
+}
+.variety-subitem-row em { color: var(--color-brown-light); font-style: normal; font-size: 0.85rem; }
+.admin-order-line-picks {
+  color: var(--color-brown-light);
+  font-size: 0.85rem;
+  padding-left: 14px;
+}
 
 /* Orders */
 .admin-order-card {

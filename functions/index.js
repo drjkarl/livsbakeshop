@@ -98,10 +98,16 @@ function statusLine(order) {
  */
 function orderMessageText(order) {
   const lines = (order.lineItems || [])
-    .map(
-      (li) =>
-        `  • ${li.quantity}x ${esc(li.itemTitle)} (${esc(li.variantLabel)}) — $${li.lineTotal.toFixed(2)}`
-    )
+    .map((li) => {
+      let line = `  • ${li.quantity}x ${esc(li.itemTitle)} (${esc(li.variantLabel)}) — $${li.lineTotal.toFixed(2)}`;
+      // Variety boxes list the cookies the customer chose, indented underneath.
+      const picks = (li.selections || [])
+        .filter((s) => s.quantity > 0)
+        .map((s) => `${s.quantity} ${esc(s.title)}`)
+        .join(" · ");
+      if (picks) line += `\n      ${picks}`;
+      return line;
+    })
     .join("\n");
 
   const paymentLine =

@@ -11,14 +11,21 @@ service cloud.firestore {
         && request.auth.uid == 'WGhtLvWXnLNOdpXX0sZRePZq7Km1';
     }
 
-    // Menu items. `get` (a single doc by id) also allows 'private' items —
-    // these are custom orders reachable only via their unguessable link, so
-    // the customer can open the link but the item never shows up in the menu.
-    // `list` (the menu query) stays visible-only, so private/hidden items can
-    // never be enumerated by the public. Admin can do everything.
+    // Menu items. `list` (the menu query) stays visible-only, so hidden,
+    // private, and component items can never be ENUMERATED by the public. A
+    // single-doc `get` is allowed for any item, because every non-visible status
+    // is only reachable by knowing its (random, unguessable) id:
+    //   • private   = custom orders reached via their shareable link.
+    //   • component = cookies sold only inside a variety box.
+    //   • hidden    = an item taken off the menu that a live variety box may
+    //                 still list as a choice; the customer's browser fetches
+    //                 each box option by id to render the picker.
+    // Off-menu is not secret, ids aren't enumerable, and admin can do anything.
     match /items/{itemId} {
       allow get: if resource.data.status == 'visible'
+                 || resource.data.status == 'hidden'
                  || resource.data.status == 'private'
+                 || resource.data.status == 'component'
                  || isAdmin();
       allow list: if resource.data.status == 'visible' || isAdmin();
       allow write: if isAdmin();

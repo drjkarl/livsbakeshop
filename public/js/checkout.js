@@ -1,5 +1,5 @@
 import { db, collection, addDoc, serverTimestamp } from "./firebase-init.js";
-import { getCart, getCartTotal, clearCart } from "./cart.js";
+import { getCart, getCartTotal, clearCart, selectionsSummary } from "./cart.js";
 
 // Olivia's Venmo username
 const VENMO_HANDLE = "LivsBakeShopSC";
@@ -14,17 +14,19 @@ const cart = getCart();
 function renderCartLines() {
   const container = document.getElementById("checkout-cart-lines");
   container.innerHTML = cart
-    .map(
-      (line) => `
+    .map((line) => {
+      const summary = line.selections ? selectionsSummary(line.selections) : "";
+      return `
       <div class="cart-line">
         <img src="${line.imageUrl || "images/logo.png?v=2"}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover;">
         <div class="cart-line-info">
           <strong>${line.quantity}&times; ${line.itemTitle}</strong>
           <span>${line.variantLabel} &middot; $${line.unitPrice.toFixed(2)} each</span>
+          ${summary ? `<span class="cart-line-selections">${summary}</span>` : ""}
         </div>
         <div class="cart-line-total">$${(line.unitPrice * line.quantity).toFixed(2)}</div>
-      </div>`
-    )
+      </div>`;
+    })
     .join("");
   document.getElementById("checkout-subtotal").textContent = `$${getCartTotal().toFixed(2)}`;
 }
@@ -190,15 +192,27 @@ function buildOrderPayload(errorEl) {
   const amountDueNow = paymentChoice === "full" ? subtotal : subtotal / 2;
   const remainingBalance = subtotal - amountDueNow;
 
-  const lineItems = cart.map((line) => ({
-    itemId: line.itemId,
-    itemTitle: line.itemTitle,
-    variantId: line.variantId,
-    variantLabel: line.variantLabel,
-    unitPrice: line.unitPrice,
-    quantity: line.quantity,
-    lineTotal: line.unitPrice * line.quantity,
-  }));
+  const lineItems = cart.map((line) => {
+    const li = {
+      itemId: line.itemId,
+      itemTitle: line.itemTitle,
+      variantId: line.variantId,
+      variantLabel: line.variantLabel,
+      unitPrice: line.unitPrice,
+      quantity: line.quantity,
+      lineTotal: line.unitPrice * line.quantity,
+    };
+    // Variety boxes carry the chosen cookies so Liv sees what goes in each box.
+    if (line.selections) {
+      li.selections = line.selections.map((s) => ({
+        itemId: s.itemId,
+        variantId: s.variantId,
+        title: s.title,
+        quantity: s.quantity,
+      }));
+    }
+    return li;
+  });
 
   return {
     amountDueNow,

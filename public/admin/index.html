@@ -29,13 +29,28 @@
   <section id="tab-items" class="admin-panel">
     <div class="admin-panel-header">
       <h2>Menu Items</h2>
-      <button id="add-item-btn" class="btn btn-primary">+ Add Item</button>
+      <div class="admin-panel-header-actions">
+        <button id="add-variety-btn" class="btn btn-outline">+ Add Variety Box</button>
+        <button id="add-item-btn" class="btn btn-primary">+ Add Item</button>
+      </div>
     </div>
     <p class="admin-gallery-hint">
       These items appear on the public menu for everyone. Hide one to take it off
-      the site without deleting it.
+      the site without deleting it. A <strong>variety box</strong> lets customers
+      pick a set number of cookies from the options you choose.
     </p>
     <div id="items-list"></div>
+
+    <div class="admin-subsection-header">
+      <h2>Box Ingredients</h2>
+      <button id="add-component-btn" class="btn btn-outline">+ Add Component</button>
+    </div>
+    <p class="admin-gallery-hint">
+      Cookies and treats used only inside variety boxes. They never show on the
+      public menu on their own, but you can add them as options when building a
+      box. (A regular menu item can also be used in a box.)
+    </p>
+    <div id="components-list"></div>
 
     <div class="admin-subsection-header">
       <h2>Custom Orders</h2>
@@ -134,8 +149,23 @@
       </label>
       <img id="item-photo-preview" hidden alt="Preview">
 
+      <h3 id="variants-heading" class="item-modal-subhead">Quantities &amp; Pricing</h3>
       <div id="variants-container"></div>
       <button type="button" id="add-variant-btn" class="btn-tiny">+ Add Variant</button>
+
+      <div id="variety-fields" hidden>
+        <h3 class="item-modal-subhead">Cookies in this box</h3>
+        <p class="admin-gallery-hint">
+          Pick which items a customer can choose from. Create each cookie as a
+          menu item or a box ingredient first, then add it here.
+        </p>
+        <div class="variety-subitem-picker">
+          <select id="variety-subitem-select"></select>
+          <select id="variety-subitem-variant"></select>
+          <button type="button" id="variety-subitem-add-btn" class="btn-tiny">+ Add</button>
+        </div>
+        <div id="variety-subitems-list"></div>
+      </div>
 
       <div class="admin-modal-actions">
         <button type="button" id="item-cancel-btn" class="btn btn-outline">Cancel</button>

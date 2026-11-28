@@ -1,0 +1,51 @@
+name: Deploy to Firebase
+
+# Full deploy (Hosting + Firestore/Storage rules + Cloud Functions) to the
+# live `livsbakeshop` project. Runs on every push to main, and can be kicked
+# off by hand from the Actions tab.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Never let two deploys run at once; queue them instead of cancelling, so an
+# in-flight deploy is always allowed to finish cleanly.
+concurrency:
+  group: firebase-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
+
+      - name: Install Cloud Functions dependencies
+        working-directory: functions
+        run: npm ci
+
+      # The Firebase CLI authenticates as a service account via
+      # GOOGLE_APPLICATION_CREDENTIALS. Keep the key off the command line and
+      # out of the logs by writing it from the secret to a temp file.
+      - name: Write service-account credentials
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::The FIREBASE_SERVICE_ACCOUNT secret is not set. See .github/workflows/firebase-deploy.yml for setup."
+            exit 1
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-key.json"
+
+      - name: Deploy to Firebase
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-key.json
+        run: npx --yes firebase-tools@13 deploy --project livsbakeshop --force --non-interactive

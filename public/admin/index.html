@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Admin Dashboard | Liv's Bake Shop</title>
 <link rel="icon" type="image/png" href="../images/logo.png?v=2">
-<link href="https://fonts.googleapis.com/css2?family=Alex+Brush&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Pacifico&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../styles.css">
 <link rel="stylesheet" href="admin.css">
 </head>
@@ -22,6 +22,7 @@
   <button class="admin-tab" data-tab="gallery">Gallery</button>
   <button class="admin-tab" data-tab="orders">Orders</button>
   <button class="admin-tab" data-tab="profitloss">Profit/Loss</button>
+  <button class="admin-tab" data-tab="reviews">Reviews</button>
 </nav>
 
 <main class="admin-main">
@@ -30,7 +31,22 @@
       <h2>Menu Items</h2>
       <button id="add-item-btn" class="btn btn-primary">+ Add Item</button>
     </div>
+    <p class="admin-gallery-hint">
+      These items appear on the public menu for everyone. Hide one to take it off
+      the site without deleting it.
+    </p>
     <div id="items-list"></div>
+
+    <div class="admin-subsection-header">
+      <h2>Custom Orders</h2>
+      <button id="add-custom-order-btn" class="btn btn-outline">+ Add Custom Order</button>
+    </div>
+    <p class="admin-gallery-hint">
+      Private, one-off items that never show on the public menu. Each gets a
+      shareable link you can text to a customer so they can add it to their cart
+      and check out.
+    </p>
+    <div id="custom-orders-list"></div>
   </section>
 
   <section id="tab-gallery" class="admin-panel" hidden>
@@ -88,6 +104,19 @@
 
     <div id="ledger-list"></div>
   </section>
+
+  <section id="tab-reviews" class="admin-panel" hidden>
+    <div class="admin-panel-header">
+      <h2>Reviews</h2>
+      <button id="add-review-btn" class="btn btn-primary">+ Add Review</button>
+    </div>
+    <p class="admin-gallery-hint">
+      Paste in a review or comment from Facebook. Published reviews show on the
+      site in the &ldquo;Reviews&rdquo; section; unpublished ones stay hidden until
+      you&rsquo;re ready.
+    </p>
+    <div id="reviews-admin-list"></div>
+  </section>
 </main>
 
 <div id="item-modal" class="admin-modal" hidden>
@@ -136,6 +165,31 @@
       <div class="admin-modal-actions">
         <button type="button" id="ledger-cancel-btn" class="btn btn-outline">Cancel</button>
         <button type="submit" class="btn btn-primary" id="ledger-save-btn">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="review-modal" class="admin-modal" hidden>
+  <div class="admin-modal-content">
+    <h2 id="review-modal-title">Add Review</h2>
+    <form id="review-form">
+      <label>Reviewer name
+        <input type="text" id="review-author" maxlength="100" required>
+      </label>
+      <label>Review text
+        <textarea id="review-text" rows="4" maxlength="2000" required></textarea>
+      </label>
+      <label>Date <span class="optional">(optional &mdash; e.g. &ldquo;Aug 2025&rdquo;)</span>
+        <input type="text" id="review-date" maxlength="40">
+      </label>
+      <label class="review-publish-row">
+        <input type="checkbox" id="review-published" checked>
+        Publish on the site
+      </label>
+      <div class="admin-modal-actions">
+        <button type="button" id="review-cancel-btn" class="btn btn-outline">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="review-save-btn">Save</button>
       </div>
     </form>
   </div>

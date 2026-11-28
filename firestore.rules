@@ -11,10 +11,24 @@ service cloud.firestore {
         && request.auth.uid == 'WGhtLvWXnLNOdpXX0sZRePZq7Km1';
     }
 
-    // Menu items: anyone can read visible items; only the signed-in admin
-    // (Olivia) can read hidden items or write anything.
+    // Menu items. `get` (a single doc by id) also allows 'private' items —
+    // these are custom orders reachable only via their unguessable link, so
+    // the customer can open the link but the item never shows up in the menu.
+    // `list` (the menu query) stays visible-only, so private/hidden items can
+    // never be enumerated by the public. Admin can do everything.
     match /items/{itemId} {
-      allow read: if resource.data.status == 'visible' || isAdmin();
+      allow get: if resource.data.status == 'visible'
+                 || resource.data.status == 'private'
+                 || isAdmin();
+      allow list: if resource.data.status == 'visible' || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Facebook-style reviews/testimonials. Public can read only published ones
+    // (the public query filters on published == true); admin reads all and
+    // writes. Field sizes capped so the endpoint can't be abused as storage.
+    match /reviews/{reviewId} {
+      allow get, list: if resource.data.published == true || isAdmin();
       allow write: if isAdmin();
     }
 

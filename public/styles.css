@@ -10,7 +10,7 @@
   --color-ink: #4a3438;
   --color-white: #ffffff;
 
-  --font-script: 'Alex Brush', cursive;
+  --font-script: 'Pacifico', cursive;
   --font-heading: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-body: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
 
@@ -52,7 +52,7 @@ h1 { font-size: clamp(2.2rem, 5vw, 3.4rem); }
   font-weight: 400;
   color: var(--color-gold);
 }
-h1 .script { font-size: 1.3em; }
+h1 .script { font-size: 1em; display: block; text-align: right; line-height: 1.25; }
 h2 { font-size: clamp(1.8rem, 3.5vw, 2.4rem); }
 h3 { font-size: 1.2rem; }
 
@@ -150,7 +150,7 @@ a { color: var(--color-brown); }
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-right: 24px;
+  margin-right: auto;
 }
 .header-social-link {
   color: var(--color-brown);
@@ -272,30 +272,38 @@ a { color: var(--color-brown); }
 }
 
 /* Hero */
-.hero { padding: 72px 0 40px; }
+.hero { padding: 18px 0 40px; }
 .hero-inner {
   display: grid;
   /* Art column sizes to its content (the logo), not a fraction of the row —
      so the logo's own max-width is the one and only size control. A tighter
      gap (instead of widening the container) keeps the page's left margin
-     consistent with every other section. */
-  grid-template-columns: 1fr auto;
+     consistent with every other section. Logo comes first (left) on desktop;
+     the 900px breakpoint below puts it back on top for mobile regardless. */
+  grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 16px;
+  gap: 0;
 }
 .hero-sub {
   font-size: 1.1rem;
-  max-width: 46ch;
   color: var(--color-brown-light);
+  text-align: justify;
+  text-align-last: left;
 }
 .hero-actions {
   display: flex;
-  gap: 12px;
+  gap: 6px;
   margin-top: 24px;
   flex-wrap: wrap;
 }
-.hero-art { width: 100%; max-width: 520px; margin: 0 auto; display: flex; align-items: center; justify-content: center; }
-.hero-logo { width: 100%; max-width: 500px; height: auto; display: block; filter: drop-shadow(0 16px 32px rgba(139, 74, 82, 0.18)); }
+.hero-actions .btn {
+  flex: 1;
+  text-align: center;
+  padding: 18px 16px;
+  font-size: 1.1rem;
+}
+.hero-art { width: 100%; max-width: 624px; margin: 0 auto; display: flex; align-items: center; justify-content: center; }
+.hero-logo { width: 100%; max-width: 600px; height: auto; display: block; filter: drop-shadow(0 16px 32px rgba(139, 74, 82, 0.18)); }
 
 /* About */
 .about-inner {
@@ -381,8 +389,80 @@ a { color: var(--color-brown); }
 }
 .menu-loading { color: var(--color-brown-light); grid-column: 1 / -1; text-align: center; }
 
-.menu-checkout-cta { text-align: center; margin: 40px 0; }
+.menu-checkout-cta { display: flex; gap: 16px; margin: 40px 0; }
+.menu-checkout-cta .btn-large { flex: 1; justify-content: center; }
 .btn-large { padding: 18px 48px; font-size: 1.15rem; }
+
+/* Custom-order (private link) menu item, pinned to the top of the menu. */
+.menu-custom-banner {
+  text-align: center;
+  font-weight: 700;
+  color: var(--color-brown);
+  background: var(--color-blush);
+  border: 1.5px solid var(--color-gold);
+  border-radius: var(--radius);
+  padding: 12px 18px;
+  margin-bottom: 20px;
+}
+.menu-card--custom {
+  outline: 2px solid var(--color-gold);
+  outline-offset: 2px;
+}
+
+/* Reviews / testimonials */
+.reviews-carousel {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  max-width: 100%;
+  margin-top: 36px;
+}
+.reviews-track-viewport {
+  flex: 1;
+  /* Exactly three cards' worth of width on desktop (3 * 300px cards + 2 * 24px
+     gaps). Anything beyond that moves via the arrows; the track slides by CSS
+     transform (JS-controlled), so this just clips it. */
+  max-width: 948px;
+  margin: 0 auto;
+  overflow: hidden;
+}
+.reviews-track {
+  display: flex;
+  gap: 24px;
+  transition: transform 0.4s ease;
+}
+.reviews-track.is-static {
+  justify-content: center;
+}
+.reviews-track .review-card {
+  flex: 0 0 auto;
+  width: 300px;
+}
+.review-card {
+  background: var(--color-white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 24px 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.review-text {
+  color: var(--color-brown);
+  font-size: 1.02rem;
+  line-height: 1.55;
+  margin: 0;
+}
+.review-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+}
+.review-author { font-weight: 700; color: var(--color-brown); }
+.review-date { color: var(--color-brown-light); font-size: 0.85rem; }
+.review-source { margin-left: auto; color: #1877f2; display: inline-flex; }
+.btn-icon { display: inline-flex; align-items: center; gap: 10px; }
 
 .menu-card-order {
   display: flex;
@@ -428,18 +508,16 @@ a { color: var(--color-brown); }
 .gallery-track-viewport {
   flex: 1;
   /* Exactly 4 photos' worth of width on desktop (4 * 240px items + 3 * 20px
-     gaps) — anything beyond that scrolls via the arrows. */
+     gaps) — anything beyond that moves via the arrows. The track scrolls by
+     CSS transform (JS-controlled), not native scrolling, so this just needs
+     to clip it. */
   max-width: 1020px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scroll-behavior: smooth;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  overflow: hidden;
 }
-.gallery-track-viewport::-webkit-scrollbar { display: none; }
 .gallery-track {
   display: flex;
   gap: 20px;
+  transition: transform 0.4s ease;
 }
 .gallery-track .gallery-item {
   flex: 0 0 auto;
@@ -507,6 +585,68 @@ a { color: var(--color-brown); }
 
 .gallery-cta { text-align: center; margin-top: 40px; display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
 .btn-social { display: inline-flex; align-items: center; gap: 8px; }
+
+/* View All modal — sits below the lightbox (z 400) so a tapped photo opens over it. */
+.gallery-all-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(20, 12, 13, 0.6);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 40px 20px;
+  z-index: 300;
+}
+.gallery-all-content {
+  background: var(--color-cream);
+  border-radius: var(--radius);
+  width: 100%;
+  max-width: 920px;
+  padding: 24px 28px 32px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+}
+.gallery-all-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.gallery-all-header h2 { font-family: var(--font-heading); color: var(--color-brown); margin: 0; }
+.gallery-all-close {
+  background: none;
+  border: none;
+  color: var(--color-brown);
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.gallery-all-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px;
+}
+.gallery-all-tile {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  border-radius: var(--radius);
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  aspect-ratio: 1 / 1;
+}
+.gallery-all-tile img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.2s ease;
+}
+.gallery-all-tile:hover img { transform: scale(1.05); }
+@media (max-width: 760px) {
+  .gallery-all-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+}
 
 /* Order */
 .order-inner {
@@ -625,6 +765,9 @@ a { color: var(--color-brown); }
 .contact-card p { margin: 0 0 6px; }
 .contact-card p:last-child { margin-bottom: 0; }
 .contact-links a { color: var(--color-brown); font-weight: 700; }
+.contact-message-list { list-style: disc; margin: 0 0 0 1.2em; padding: 0; }
+.contact-message-list li { margin-bottom: 6px; }
+.contact-message-list li:last-child { margin-bottom: 0; }
 .contact-icon-links { display: inline-flex; gap: 10px; vertical-align: middle; margin-left: 6px; }
 .contact-icon-link {
   display: inline-flex;
@@ -671,15 +814,26 @@ a { color: var(--color-brown); }
     grid-template-columns: 1fr;
   }
   .about-inner { text-align: left; }
-  .hero-art { order: -1; max-width: 280px; }
+  .hero-art { order: -1; max-width: 336px; }
   /* Rotating photo is a desktop-only flourish next to the order steps. */
   .order-photo-rotator { display: none; }
 }
 
 @media (max-width: 760px) {
-  /* Show ~1.5 photos on phones so the next one visibly peeks in. */
-  .gallery-track-viewport { max-width: 320px; }
+  /* Exactly 1 photo wide on phones, centered as a group with the arrows. */
+  .gallery-carousel { justify-content: center; }
+  .gallery-track-viewport { flex: 0 1 auto; max-width: 200px; }
   .gallery-track .gallery-item { width: 200px; }
+
+  /* Reviews: 1 card wide on phones, same as the gallery. */
+  .reviews-carousel { justify-content: center; gap: 8px; }
+  .reviews-track-viewport { flex: 0 1 auto; max-width: 220px; }
+  .reviews-track .review-card { width: 220px; }
+
+  /* Stack hero and checkout CTA buttons instead of squeezing them into a row. */
+  .hero-actions { flex-direction: column; }
+  .hero-actions .btn { flex: initial; }
+  .menu-checkout-cta { flex-direction: column; }
 
   .site-nav {
     position: absolute;
@@ -700,7 +854,6 @@ a { color: var(--color-brown); }
 }
 
 /* Custom quote */
-.order-cta-row { display: flex; gap: 12px; flex-wrap: wrap; }
 
 .quote-modal {
   position: fixed;

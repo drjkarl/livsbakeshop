@@ -107,6 +107,14 @@ body.admin-dashboard-body {
   font-family: var(--font-heading);
   color: var(--color-brown);
 }
+.admin-subsection-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 40px 0 8px;
+  padding-top: 28px;
+  border-top: 1px solid var(--color-border, #e7ddd3);
+}
 
 .admin-items-summary {
   color: var(--color-brown-light);
@@ -216,7 +224,49 @@ body.admin-dashboard-body {
 }
 .admin-status-badge.visible { background: #dff3e3; color: #1e7b3a; }
 .admin-status-badge.hidden { background: var(--color-cream-dark); color: var(--color-brown-light); }
+.admin-status-badge.private { background: #fbe7cf; color: #8a5a1e; }
 .admin-item-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+/* Reviews admin */
+.admin-review-card {
+  background: var(--color-white);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 16px 18px;
+  margin-bottom: 14px;
+}
+.admin-review-card.is-unpublished { opacity: 0.68; }
+.admin-review-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.admin-review-who { color: var(--color-brown); }
+.admin-review-who span { color: var(--color-brown-light); font-size: 0.85rem; }
+.admin-review-text {
+  color: var(--color-brown);
+  margin: 0 0 12px;
+  white-space: pre-wrap;
+}
+#review-form { display: flex; flex-direction: column; gap: 14px; }
+#review-form label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; font-size: 0.9rem; }
+#review-form input[type="text"],
+#review-form textarea {
+  font-family: var(--font-body);
+  font-size: 1rem;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--color-cream-dark);
+  background: var(--color-cream);
+}
+.review-publish-row {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
+}
+.review-publish-row input { width: 18px; height: 18px; }
 
 .btn-tiny {
   padding: 6px 12px;

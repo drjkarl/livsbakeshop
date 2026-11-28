@@ -1,7 +1,6 @@
 import { db, collection, getDocs, query, orderBy } from "./firebase-init.js";
 
 const track = document.getElementById("gallery-track");
-const viewport = track ? track.parentElement : null;
 const prevBtn = document.getElementById("gallery-prev");
 const nextBtn = document.getElementById("gallery-next");
 const lightbox = document.getElementById("gallery-lightbox");
@@ -9,6 +8,10 @@ const lightboxImg = document.getElementById("gallery-lightbox-img");
 const lightboxClose = document.getElementById("gallery-lightbox-close");
 const rotatorWrap = document.getElementById("order-photo-rotator");
 const rotatorImg = document.getElementById("order-rotator-img");
+const viewAllLink = document.getElementById("gallery-view-all");
+const allModal = document.getElementById("gallery-all-modal");
+const allGrid = document.getElementById("gallery-all-grid");
+const allClose = document.getElementById("gallery-all-close");
 
 function openLightbox(src, alt) {
   lightboxImg.src = src;
@@ -29,6 +32,43 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && lightbox && !lightbox.hidden) closeLightbox();
 });
 
+// ---------- View All modal ----------
+function openAllModal() {
+  if (allModal) allModal.hidden = false;
+  document.body.style.overflow = "hidden";
+}
+function closeAllModal() {
+  if (allModal) allModal.hidden = true;
+  // Leave the scroll lock on if the lightbox is still open over the modal.
+  if (!lightbox || lightbox.hidden) document.body.style.overflow = "";
+}
+function renderAllGrid(photos) {
+  if (!allGrid) return;
+  allGrid.innerHTML = "";
+  photos.forEach((photo) => {
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "gallery-all-tile";
+    tile.innerHTML = `<img src="${photo.imageUrl}" alt="${photo.alt || "Liv's Bake Shop"}" loading="lazy">`;
+    tile.addEventListener("click", () => openLightbox(photo.imageUrl, photo.alt));
+    allGrid.appendChild(tile);
+  });
+}
+viewAllLink?.addEventListener("click", (e) => {
+  e.preventDefault();
+  openAllModal();
+});
+allClose?.addEventListener("click", closeAllModal);
+allModal?.addEventListener("click", (e) => {
+  if (e.target === allModal) closeAllModal();
+});
+document.addEventListener("keydown", (e) => {
+  // Only close the modal if the lightbox isn't the thing on top.
+  if (e.key === "Escape" && allModal && !allModal.hidden && (!lightbox || lightbox.hidden)) {
+    closeAllModal();
+  }
+});
+
 // Click delegation so cloned items (added below for the infinite-loop
 // illusion) open the lightbox too, without needing their own listeners.
 track?.addEventListener("click", (e) => {
@@ -36,7 +76,26 @@ track?.addEventListener("click", (e) => {
   if (item) openLightbox(item.dataset.src, item.dataset.alt);
 });
 
-let segmentWidth = 0; // width of one full set of real photos, in scroll px
+let realCount = 0; // number of real (non-clone) photos
+let currentIndex = 0; // index into the tripled [clones|real|clones] track
+let isAnimating = false;
+
+function itemStep() {
+  if (!track.firstElementChild) return 0;
+  const gap = parseFloat(getComputedStyle(track).gap) || 0;
+  return track.firstElementChild.getBoundingClientRect().width + gap;
+}
+
+function setPosition(animate) {
+  track.style.transition = animate ? "" : "none";
+  track.style.transform = `translateX(${-currentIndex * itemStep()}px)`;
+  if (!animate) {
+    // Force layout to flush before re-enabling the transition, so the next
+    // (animated) move doesn't pick up this jump as part of its animation.
+    void track.offsetHeight;
+    track.style.transition = "";
+  }
+}
 
 function renderCarousel(photos) {
   if (!track) return;
@@ -60,18 +119,19 @@ function renderCarousel(photos) {
   if (photos.length <= 1) {
     prevBtn.hidden = true;
     nextBtn.hidden = true;
+    realCount = photos.length;
     return;
   }
 
   prevBtn.hidden = false;
   nextBtn.hidden = false;
+  realCount = photos.length;
 
-  // Clone the full set before and after the real items, so scrolling past
+  // Clone the full set before and after the real items, so moving past
   // either end lands on a visually identical clone instead of visibly
-  // snapping back to the start — that illusion is what makes it feel
-  // endless. Once the scroll settles inside a clone segment, we silently
-  // jump by one segment width (no animation) to the equivalent spot in the
-  // real segment, ready to keep scrolling the same direction.
+  // snapping back to the start. Once a move lands on a clone, we instantly
+  // (no transition) re-point the track to the equivalent real photo, ready
+  // to keep moving the same direction — that's what makes it feel endless.
   const realItems = Array.from(track.children);
   const prefixFrag = document.createDocumentFragment();
   const suffixFrag = document.createDocumentFragment();
@@ -80,52 +140,38 @@ function renderCarousel(photos) {
   track.insertBefore(prefixFrag, track.firstChild);
   track.appendChild(suffixFrag);
 
-  requestAnimationFrame(() => {
-    segmentWidth = track.scrollWidth / 3;
-    viewport.scrollLeft = segmentWidth; // start in the middle (real) segment
-  });
+  currentIndex = realCount; // start at the first real photo
+  requestAnimationFrame(() => setPosition(false));
 }
 
-function normalizeScrollPosition() {
-  if (!segmentWidth) return;
-  const tolerance = 4;
-  if (viewport.scrollLeft < segmentWidth - tolerance) {
-    viewport.scrollLeft += segmentWidth;
-  } else if (viewport.scrollLeft >= segmentWidth * 2 - tolerance) {
-    viewport.scrollLeft -= segmentWidth;
-  }
-}
-
-// Advances by exactly one photo-width per click. The track is three copies
-// of the photo set wide, so there's always real scroll room in either
-// direction — normalizeScrollPosition() snaps the *un-animated* position
-// back into the middle segment once a scroll settles, so the clones give an
-// endless loop instead of a visible jump back to the first photo.
+// Advances by exactly one photo per click. The track is three copies of the
+// photo set wide; after the animated move finishes, if we've landed in a
+// clone segment, jump instantly (no transition) to the equivalent index in
+// the real segment so there's always room to keep going the same direction.
 function step(direction) {
-  if (!viewport || !track.firstElementChild) return;
-  const itemEl = track.firstElementChild;
-  const gap = parseFloat(getComputedStyle(track).gap) || 0;
-  const itemWidth = itemEl.getBoundingClientRect().width + gap;
-  viewport.scrollBy({ left: direction * itemWidth, behavior: "smooth" });
-}
+  if (!track || isAnimating || realCount <= 1) return;
+  isAnimating = true;
+  currentIndex += direction;
+  setPosition(true);
 
-if (viewport) {
-  let scrollEndTimer = null;
-  const onScrollSettled = () => normalizeScrollPosition();
-  if ("onscrollend" in window) {
-    viewport.addEventListener("scrollend", onScrollSettled);
-  } else {
-    // Fallback for browsers without the scrollend event: treat scrolling as
-    // settled once no scroll event has fired for a short while.
-    viewport.addEventListener("scroll", () => {
-      window.clearTimeout(scrollEndTimer);
-      scrollEndTimer = window.setTimeout(onScrollSettled, 150);
-    });
-  }
+  window.setTimeout(() => {
+    if (currentIndex < realCount) {
+      currentIndex += realCount;
+      setPosition(false);
+    } else if (currentIndex >= realCount * 2) {
+      currentIndex -= realCount;
+      setPosition(false);
+    }
+    isAnimating = false;
+  }, 420);
 }
 
 prevBtn?.addEventListener("click", () => step(-1));
 nextBtn?.addEventListener("click", () => step(1));
+
+window.addEventListener("resize", () => {
+  if (realCount > 1) setPosition(false);
+});
 
 let rotatorTimer = null;
 function startRotator(photos) {
@@ -164,6 +210,7 @@ async function loadGallery() {
     // that's also in the carousel, but showing every uploaded photo in the
     // gallery itself takes priority).
     renderCarousel(photos);
+    renderAllGrid(photos);
     startRotator(photos);
   } catch (err) {
     console.error("Failed to load gallery", err);

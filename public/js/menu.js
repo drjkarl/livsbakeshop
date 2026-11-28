@@ -1,4 +1,4 @@
-import { db, collection, getDocs, query, where } from "./firebase-init.js";
+import { db, collection, doc, getDoc, getDocs, query, where } from "./firebase-init.js";
 import { addToCart } from "./cart.js";
 
 const grid = document.getElementById("menu-grid");
@@ -76,6 +76,35 @@ function renderItemCard(item) {
   return card;
 }
 
+/**
+ * A custom-order item is "private": it never appears in the menu listing, but
+ * is readable by its direct id. When the admin texts a customer the link
+ * (…/?custom=<id>), we fetch just that item and pin it to the top of the menu,
+ * highlighted, so they can add it (and any regular items) and check out.
+ */
+async function loadCustomItem() {
+  const id = new URLSearchParams(location.search).get("custom");
+  if (!id) return;
+  try {
+    const snap = await getDoc(doc(db, "items", id));
+    if (!snap.exists()) return;
+    const item = { id: snap.id, ...snap.data() };
+    if (!Array.isArray(item.variants) || item.variants.length === 0) return;
+
+    const banner = document.createElement("div");
+    banner.className = "menu-custom-banner";
+    banner.textContent = "✨ A custom order just for you";
+    grid.before(banner);
+
+    const card = renderItemCard(item);
+    card.classList.add("menu-card--custom");
+    grid.prepend(card);
+  } catch (err) {
+    // A bad/deleted id or a permission hiccup shouldn't break the normal menu.
+    console.warn("Couldn't load the custom order item", err);
+  }
+}
+
 async function loadMenu() {
   try {
     // Must filter by status in the query itself — Firestore evaluates security
@@ -89,9 +118,11 @@ async function loadMenu() {
     grid.innerHTML = "";
     if (items.length === 0) {
       grid.innerHTML = '<p class="menu-loading">Menu coming soon — check back shortly!</p>';
-      return;
+    } else {
+      items.forEach((item) => grid.appendChild(renderItemCard(item)));
     }
-    items.forEach((item) => grid.appendChild(renderItemCard(item)));
+    // Pin the custom item last so it survives the grid.innerHTML reset above.
+    await loadCustomItem();
   } catch (err) {
     console.error("Failed to load menu", err);
     grid.innerHTML = '<p class="menu-loading">Couldn&rsquo;t load the menu right now — please refresh.</p>';

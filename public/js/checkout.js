@@ -177,21 +177,15 @@ function enforceContact(errorEl) {
 let orderSubmitted = false;
 
 /**
- * Writes the order to Firestore. Shared by the main button and the
- * "I paid manually" button so there is exactly one submission path.
+ * Validates contact info and assembles the Firestore order document from the
+ * current form + cart. Returns null (and surfaces the error) if invalid.
+ * Fully synchronous, so callers can keep the tap's user-gesture token alive.
  */
-async function submitOrder(btn, busyLabel, idleLabel) {
-  const errorEl = document.getElementById("checkout-error");
+function buildOrderPayload(errorEl) {
   errorEl.hidden = true;
+  if (!enforceContact(errorEl)) return null;
 
-  if (!enforceContact(errorEl)) return false;
-  if (orderSubmitted) return true; // guard against double-submit
-
-  const customerName = nameInput.value.trim();
-  const customerPhone = phoneInput.value.trim();
-  const pickupNote = document.getElementById("cust-note").value.trim();
   const paymentChoice = getSelectedPaymentChoice();
-
   const subtotal = getCartTotal();
   const amountDueNow = paymentChoice === "full" ? subtotal : subtotal / 2;
   const remainingBalance = subtotal - amountDueNow;
@@ -206,14 +200,12 @@ async function submitOrder(btn, busyLabel, idleLabel) {
     lineTotal: line.unitPrice * line.quantity,
   }));
 
-  btn.disabled = true;
-  btn.textContent = busyLabel;
-
-  try {
-    await addDoc(collection(db, "orders"), {
-      customerName,
-      customerPhone,
-      pickupNote,
+  return {
+    amountDueNow,
+    doc: {
+      customerName: nameInput.value.trim(),
+      customerPhone: phoneInput.value.trim(),
+      pickupNote: document.getElementById("cust-note").value.trim(),
       lineItems,
       subtotal,
       paymentChoice,
@@ -223,20 +215,38 @@ async function submitOrder(btn, busyLabel, idleLabel) {
       paymentConfirmed: false,
       orderStatus: "new",
       createdAt: serverTimestamp(),
-    });
+    },
+  };
+}
 
+function showConfirmation(amountDueNow) {
+  // On mobile the Venmo hand-off backgrounds this page; this is what the
+  // customer comes back to, so it also repeats the amount and note.
+  document.getElementById("confirm-amount").textContent = `$${amountDueNow.toFixed(2)}`;
+  document.getElementById("confirm-ref").textContent = venmoRef;
+  document.getElementById("confirm-venmo-link").href = venmoWebUrl;
+  document.getElementById("checkout-form-view").hidden = true;
+  document.getElementById("checkout-confirmation-view").hidden = false;
+}
+
+/**
+ * Records the order and awaits the write. Used by the "I paid manually"
+ * button, which has no Venmo hand-off so it can safely block on the network.
+ */
+async function submitOrder(btn, busyLabel, idleLabel) {
+  const errorEl = document.getElementById("checkout-error");
+  if (orderSubmitted) return true; // guard against double-submit
+
+  const built = buildOrderPayload(errorEl);
+  if (!built) return false;
+
+  btn.disabled = true;
+  btn.textContent = busyLabel;
+  try {
+    await addDoc(collection(db, "orders"), built.doc);
     orderSubmitted = true;
     clearCart();
-
-    // Surface the amount/note on the confirmation screen too — on mobile the
-    // Venmo hand-off backgrounds this page, and this is what they come back to.
-    document.getElementById("confirm-amount").textContent =
-      `$${amountDueNow.toFixed(2)}`;
-    document.getElementById("confirm-ref").textContent = venmoRef;
-    document.getElementById("confirm-venmo-link").href = venmoWebUrl;
-
-    document.getElementById("checkout-form-view").hidden = true;
-    document.getElementById("checkout-confirmation-view").hidden = false;
+    showConfirmation(built.amountDueNow);
     return true;
   } catch (err) {
     console.error(err);
@@ -248,16 +258,47 @@ async function submitOrder(btn, busyLabel, idleLabel) {
   }
 }
 
-// Main action: record the order first (so Liv always has it, even if they
-// bail out of Venmo), then hand off to Venmo.
-document.getElementById("checkout-form").addEventListener("submit", async (e) => {
+// Main action. The Venmo hand-off MUST fire synchronously inside this tap:
+// browsers only allow an app hand-off (intent:// / venmo://) backed by a live
+// user-gesture token, and awaiting the Firestore write first spends that
+// token. Chrome (the Pixel default) blocks the stale launch outright, while
+// Samsung Internet (the Galaxy default) is lenient — which is exactly why this
+// worked on Samsung but not Pixel. So we dispatch the write (already in flight
+// before hand-off), launch immediately, then resolve the write in the
+// background — the page is only backgrounded, not unloaded, during hand-off.
+document.getElementById("checkout-form").addEventListener("submit", (e) => {
   e.preventDefault();
-  const ok = await submitOrder(
-    startOrderBtn,
-    "Submitting...",
-    "Start Order / Pay with Venmo"
-  );
-  if (ok) launchVenmo();
+  const errorEl = document.getElementById("checkout-error");
+
+  // Already recorded (e.g. they tapped again after returning) — just re-launch.
+  if (orderSubmitted) {
+    launchVenmo();
+    return;
+  }
+
+  const built = buildOrderPayload(errorEl);
+  if (!built) return;
+
+  orderSubmitted = true; // optimistic; reset below if the write fails
+  startOrderBtn.disabled = true;
+  startOrderBtn.textContent = "Submitting...";
+
+  const writePromise = addDoc(collection(db, "orders"), built.doc);
+  launchVenmo();
+
+  writePromise
+    .then(() => {
+      clearCart();
+      showConfirmation(built.amountDueNow);
+    })
+    .catch((err) => {
+      console.error(err);
+      orderSubmitted = false; // let them retry
+      startOrderBtn.disabled = false;
+      startOrderBtn.textContent = "Start Order / Pay with Venmo";
+      errorEl.textContent = "Something went wrong submitting your order. Please try again.";
+      errorEl.hidden = false;
+    });
 });
 
 // Inside the "Venmo didn't open?" details — submits only, no hand-off.

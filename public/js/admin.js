@@ -31,6 +31,7 @@ onAuthStateChanged(auth, (user) => {
   loadOrders();
   loadGalleryAdmin();
   loadLedger();
+  loadReviews();
 });
 
 document.getElementById("signout-btn").addEventListener("click", async () => {
@@ -53,6 +54,7 @@ document.querySelectorAll(".admin-tab").forEach((btn) => {
 
 // ---------- Items ----------
 const itemsListEl = document.getElementById("items-list");
+const customOrdersListEl = document.getElementById("custom-orders-list");
 const itemModal = document.getElementById("item-modal");
 const itemForm = document.getElementById("item-form");
 const variantsContainer = document.getElementById("variants-container");
@@ -61,6 +63,9 @@ const photoPreview = document.getElementById("item-photo-preview");
 
 let editingItemId = null;
 let editingExistingImageUrl = null;
+// Status applied to the NEXT newly-created item: "visible" for a normal menu
+// item, "private" for a custom order (link-only, hidden from the menu).
+let newItemStatus = "visible";
 
 function variantRowTemplate(variant = {}) {
   const row = document.createElement("div");
@@ -98,7 +103,8 @@ function openItemModal(item = null) {
     }
     (item.variants || []).forEach((v) => variantsContainer.appendChild(variantRowTemplate(v)));
   } else {
-    document.getElementById("item-modal-title").textContent = "Add Item";
+    document.getElementById("item-modal-title").textContent =
+      newItemStatus === "private" ? "Add Custom Order" : "Add Item";
     editingItemId = null;
     variantsContainer.appendChild(variantRowTemplate());
   }
@@ -111,7 +117,14 @@ function closeItemModal() {
   editingItemId = null;
 }
 
-document.getElementById("add-item-btn").addEventListener("click", () => openItemModal());
+document.getElementById("add-item-btn").addEventListener("click", () => {
+  newItemStatus = "visible";
+  openItemModal();
+});
+document.getElementById("add-custom-order-btn").addEventListener("click", () => {
+  newItemStatus = "private";
+  openItemModal();
+});
 document.getElementById("item-cancel-btn").addEventListener("click", closeItemModal);
 
 // Click the dimmed backdrop (but not the dialog itself) to dismiss.
@@ -164,7 +177,7 @@ itemForm.addEventListener("submit", async (e) => {
         ingredients,
         variants,
         imageUrl: null,
-        status: "visible",
+        status: newItemStatus,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -257,29 +270,101 @@ async function seedStarterMenu() {
   }
 }
 
-async function loadItems() {
-  itemsListEl.innerHTML = "<p>Loading…</p>";
-  const snap = await getDocs(collection(db, "items"));
-  const items = snap.docs
-    .map((d) => ({ id: d.id, ...d.data() }))
-    .sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+// Build one table row for an item, wiring up its edit/toggle/copylink/delete
+// handlers. Shared by both the regular-menu and custom-order tables.
+function buildItemRow(item) {
+  const variantSummary = (item.variants || [])
+    .map(
+      (v) =>
+        `<span class="variant-chip">${v.label} &middot; $${Number(v.price).toFixed(2)} <em>max ${v.maxQty}</em></span>`
+    )
+    .join("");
 
-  if (items.length === 0) {
-    itemsListEl.innerHTML = `
-      <p>No items yet — add your first one.</p>
-      <p style="margin-top:16px;color:var(--color-brown-light);font-size:0.9rem;">
-        Or load the four items that were on the old site as a starting point.
-        You can edit, hide, or delete any of them afterwards.
-      </p>
-      <button id="seed-starter-btn" class="btn-tiny">Load starter menu</button>
-    `;
-    document.getElementById("seed-starter-btn").addEventListener("click", seedStarterMenu);
-    return;
+  const isVisible = item.status === "visible";
+  const isPrivate = item.status === "private";
+  const badge = isPrivate
+    ? '<span class="admin-status-badge private">Link only</span>'
+    : `<span class="admin-status-badge ${item.status}">${isVisible ? "Shown" : "Hidden"}</span>`;
+  // Private custom orders have no Hide/Show (they're never on the menu);
+  // instead they get a Copy Link button for the shareable URL.
+  const firstAction = isPrivate
+    ? '<button class="btn-tiny" data-action="copylink">Copy Link</button>'
+    : `<button class="btn-tiny" data-action="toggle">${isVisible ? "Hide" : "Show"}</button>`;
+
+  const row = document.createElement("tr");
+  row.className = item.status === "hidden" ? "row-hidden" : "";
+  row.innerHTML = `
+    <td class="col-photo"><img src="${item.imageUrl || "../images/logo.png?v=2"}" alt=""></td>
+    <td>
+      <div class="item-title">${item.title}</div>
+      <div class="item-ingredients">${item.ingredients || ""}</div>
+    </td>
+    <td><div class="variant-chips">${variantSummary}</div></td>
+    <td class="col-status">${badge}</td>
+    <td class="col-actions">
+      <div class="row-actions">
+        ${firstAction}
+        <button class="btn-tiny" data-action="edit">Edit</button>
+        <button class="btn-tiny danger" data-action="delete">Delete</button>
+      </div>
+    </td>
+  `;
+
+  row.querySelector('[data-action="edit"]').addEventListener("click", () => openItemModal(item));
+
+  const toggleBtn = row.querySelector('[data-action="toggle"]');
+  if (toggleBtn) {
+    toggleBtn.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      await updateDoc(doc(db, "items", item.id), {
+        status: isVisible ? "hidden" : "visible",
+        updatedAt: serverTimestamp(),
+      });
+      await loadItems();
+    });
   }
 
-  const visibleCount = items.filter((i) => i.status === "visible").length;
-  const hiddenCount = items.length - visibleCount;
+  const copyBtn = row.querySelector('[data-action="copylink"]');
+  if (copyBtn) {
+    copyBtn.addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const link = `${location.origin}/?custom=${item.id}#menu`;
+      try {
+        await navigator.clipboard.writeText(link);
+        btn.textContent = "Copied!";
+      } catch (err) {
+        console.warn("Clipboard failed; showing link to copy manually", err);
+        window.prompt("Copy this link to send to your customer:", link);
+        btn.textContent = "Copy Link";
+      }
+      window.setTimeout(() => { btn.textContent = "Copy Link"; }, 1800);
+    });
+  }
 
+  row.querySelector('[data-action="delete"]').addEventListener("click", async (e) => {
+    const warning = item.status === "private"
+      ? `Permanently delete the custom order "${item.title}"?\n\nThis cannot be undone and its shareable link will stop working.`
+      : `Permanently delete "${item.title}"?\n\nThis cannot be undone. If you just want to take it off the menu for now, use Hide instead.`;
+    if (!confirm(warning)) return;
+    e.currentTarget.disabled = true;
+    // Starter-menu items reference site-hosted images and have no Storage
+    // object; a missing object just throws here, which we ignore.
+    try {
+      await deleteObject(ref(storage, `items/${item.id}/photo`));
+    } catch (err) {
+      console.warn("No Storage image to delete (expected for starter items):", err.code);
+    }
+    await deleteDoc(doc(db, "items", item.id));
+    await loadItems();
+  });
+
+  return row;
+}
+
+// Render a set of items into a container as a table. Returns nothing; writes
+// directly into `container`.
+function renderItemTable(container, items) {
   const table = document.createElement("table");
   table.className = "admin-item-table";
   table.innerHTML = `
@@ -295,77 +380,63 @@ async function loadItems() {
     <tbody></tbody>
   `;
   const tbody = table.querySelector("tbody");
+  items.forEach((item) => tbody.appendChild(buildItemRow(item)));
+  container.appendChild(table);
+}
 
-  items.forEach((item) => {
-    const variantSummary = (item.variants || [])
-      .map(
-        (v) =>
-          `<span class="variant-chip">${v.label} &middot; $${Number(v.price).toFixed(2)} <em>max ${v.maxQty}</em></span>`
-      )
-      .join("");
+async function loadItems() {
+  itemsListEl.innerHTML = "<p>Loading…</p>";
+  if (customOrdersListEl) customOrdersListEl.innerHTML = "";
+  const snap = await getDocs(collection(db, "items"));
+  const items = snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (a.title || "").localeCompare(b.title || ""));
 
-    const isVisible = item.status === "visible";
-    const row = document.createElement("tr");
-    row.className = isVisible ? "" : "row-hidden";
-    row.innerHTML = `
-      <td class="col-photo"><img src="${item.imageUrl || "../images/logo.png?v=2"}" alt=""></td>
-      <td>
-        <div class="item-title">${item.title}</div>
-        <div class="item-ingredients">${item.ingredients || ""}</div>
-      </td>
-      <td><div class="variant-chips">${variantSummary}</div></td>
-      <td class="col-status">
-        <span class="admin-status-badge ${item.status}">${isVisible ? "Shown" : "Hidden"}</span>
-      </td>
-      <td class="col-actions">
-        <div class="row-actions">
-          <button class="btn-tiny" data-action="toggle">${isVisible ? "Hide" : "Show"}</button>
-          <button class="btn-tiny" data-action="edit">Edit</button>
-          <button class="btn-tiny danger" data-action="delete">Delete</button>
-        </div>
-      </td>
-    `;
+  const regular = items.filter((i) => i.status !== "private");
+  const custom = items.filter((i) => i.status === "private");
 
-    row.querySelector('[data-action="edit"]').addEventListener("click", () => openItemModal(item));
-
-    row.querySelector('[data-action="toggle"]').addEventListener("click", async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      await updateDoc(doc(db, "items", item.id), {
-        status: isVisible ? "hidden" : "visible",
-        updatedAt: serverTimestamp(),
-      });
-      await loadItems();
-    });
-
-    row.querySelector('[data-action="delete"]').addEventListener("click", async (e) => {
-      if (
-        !confirm(
-          `Permanently delete "${item.title}"?\n\nThis cannot be undone. If you just want to take it off the menu for now, use Hide instead.`
-        )
-      )
-        return;
-      e.currentTarget.disabled = true;
-      // Starter-menu items reference site-hosted images and have no Storage
-      // object; a missing object just throws here, which we ignore.
-      try {
-        await deleteObject(ref(storage, `items/${item.id}/photo`));
-      } catch (err) {
-        console.warn("No Storage image to delete (expected for starter items):", err.code);
-      }
-      await deleteDoc(doc(db, "items", item.id));
-      await loadItems();
-    });
-
-    tbody.appendChild(row);
-  });
-
+  // ----- Regular menu items -----
   itemsListEl.innerHTML = "";
-  const summary = document.createElement("p");
-  summary.className = "admin-items-summary";
-  summary.innerHTML = `<strong>${visibleCount}</strong> shown on the website &middot; <strong>${hiddenCount}</strong> hidden (saved for later)`;
-  itemsListEl.appendChild(summary);
-  itemsListEl.appendChild(table);
+  if (regular.length === 0) {
+    itemsListEl.innerHTML = `
+      <p>No items yet — add your first one.</p>
+      <p style="margin-top:16px;color:var(--color-brown-light);font-size:0.9rem;">
+        Or load the four items that were on the old site as a starting point.
+        You can edit, hide, or delete any of them afterwards.
+      </p>
+      <button id="seed-starter-btn" class="btn-tiny">Load starter menu</button>
+    `;
+    document.getElementById("seed-starter-btn").addEventListener("click", seedStarterMenu);
+  } else {
+    const visibleCount = regular.filter((i) => i.status === "visible").length;
+    const hiddenCount = regular.length - visibleCount;
+    const summary = document.createElement("p");
+    summary.className = "admin-items-summary";
+    summary.innerHTML =
+      `<strong>${visibleCount}</strong> shown on the website &middot; ` +
+      `<strong>${hiddenCount}</strong> hidden (saved for later)`;
+    itemsListEl.appendChild(summary);
+    renderItemTable(itemsListEl, regular);
+  }
+
+  // ----- Custom orders (private, link-only) -----
+  if (customOrdersListEl) {
+    customOrdersListEl.innerHTML = "";
+    if (custom.length === 0) {
+      customOrdersListEl.innerHTML = `
+        <p class="admin-items-summary">No custom orders yet. Click
+        &ldquo;+ Add Custom Order&rdquo; to create a private item with a link to send.</p>
+      `;
+    } else {
+      const summary = document.createElement("p");
+      summary.className = "admin-items-summary";
+      summary.innerHTML =
+        `<strong>${custom.length}</strong> custom order${custom.length === 1 ? "" : "s"} ` +
+        `&middot; each has its own shareable link`;
+      customOrdersListEl.appendChild(summary);
+      renderItemTable(customOrdersListEl, custom);
+    }
+  }
 }
 
 // ---------- Orders ----------
@@ -819,3 +890,123 @@ document.getElementById("copy-sheets-btn")?.addEventListener("click", async () =
   statusEl.hidden = false;
   window.setTimeout(() => { statusEl.hidden = true; }, 4000);
 });
+
+// ---------- Reviews ----------
+const reviewsListEl = document.getElementById("reviews-admin-list");
+const reviewModal = document.getElementById("review-modal");
+const reviewForm = document.getElementById("review-form");
+let editingReviewId = null;
+
+function escHtml(s) {
+  return String(s ?? "").replace(/[&<>"']/g, (c) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
+  );
+}
+
+function openReviewModal(review = null) {
+  reviewForm.reset();
+  if (review) {
+    document.getElementById("review-modal-title").textContent = "Edit Review";
+    editingReviewId = review.id;
+    document.getElementById("review-author").value = review.author || "";
+    document.getElementById("review-text").value = review.text || "";
+    document.getElementById("review-date").value = review.date || "";
+    document.getElementById("review-published").checked = review.published !== false;
+  } else {
+    document.getElementById("review-modal-title").textContent = "Add Review";
+    editingReviewId = null;
+    document.getElementById("review-published").checked = true;
+  }
+  reviewModal.hidden = false;
+}
+
+function closeReviewModal() {
+  reviewModal.hidden = true;
+  editingReviewId = null;
+}
+
+document.getElementById("add-review-btn")?.addEventListener("click", () => openReviewModal());
+document.getElementById("review-cancel-btn")?.addEventListener("click", closeReviewModal);
+reviewModal?.addEventListener("click", (e) => {
+  if (e.target === reviewModal) closeReviewModal();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && reviewModal && !reviewModal.hidden) closeReviewModal();
+});
+
+reviewForm?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const saveBtn = document.getElementById("review-save-btn");
+  saveBtn.disabled = true;
+  try {
+    const data = {
+      author: document.getElementById("review-author").value.trim(),
+      text: document.getElementById("review-text").value.trim(),
+      date: document.getElementById("review-date").value.trim(),
+      published: document.getElementById("review-published").checked,
+    };
+    if (editingReviewId) {
+      await updateDoc(doc(db, "reviews", editingReviewId), data);
+    } else {
+      await addDoc(collection(db, "reviews"), { ...data, createdAt: serverTimestamp() });
+    }
+    closeReviewModal();
+    await loadReviews();
+  } catch (err) {
+    console.error(err);
+    alert("Couldn't save the review. Check the console for details.");
+  } finally {
+    saveBtn.disabled = false;
+  }
+});
+
+async function loadReviews() {
+  if (!reviewsListEl) return;
+  reviewsListEl.innerHTML = "<p>Loading…</p>";
+  const snap = await getDocs(query(collection(db, "reviews"), orderBy("createdAt", "desc")));
+  const reviews = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
+  if (reviews.length === 0) {
+    reviewsListEl.innerHTML =
+      '<p>No reviews yet. Tap &ldquo;+ Add Review&rdquo; and paste one in from Facebook.</p>';
+    return;
+  }
+
+  reviewsListEl.innerHTML = "";
+  reviews.forEach((review) => {
+    const published = review.published !== false;
+    const card = document.createElement("div");
+    card.className = "admin-review-card" + (published ? "" : " is-unpublished");
+    card.innerHTML = `
+      <div class="admin-review-top">
+        <div class="admin-review-who">
+          <strong>${escHtml(review.author)}</strong>${review.date ? ` &middot; <span>${escHtml(review.date)}</span>` : ""}
+        </div>
+        <span class="admin-status-badge ${published ? "visible" : "hidden"}">${published ? "Published" : "Hidden"}</span>
+      </div>
+      <p class="admin-review-text">${escHtml(review.text)}</p>
+      <div class="row-actions">
+        <button class="btn-tiny" data-action="toggle-pub">${published ? "Unpublish" : "Publish"}</button>
+        <button class="btn-tiny" data-action="edit">Edit</button>
+        <button class="btn-tiny danger" data-action="delete">Delete</button>
+      </div>
+    `;
+
+    card.querySelector('[data-action="edit"]').addEventListener("click", () => openReviewModal(review));
+
+    card.querySelector('[data-action="toggle-pub"]').addEventListener("click", async (e) => {
+      e.currentTarget.disabled = true;
+      await updateDoc(doc(db, "reviews", review.id), { published: !published });
+      await loadReviews();
+    });
+
+    card.querySelector('[data-action="delete"]').addEventListener("click", async (e) => {
+      if (!confirm(`Delete this review from ${review.author}? This cannot be undone.`)) return;
+      e.currentTarget.disabled = true;
+      await deleteDoc(doc(db, "reviews", review.id));
+      await loadReviews();
+    });
+
+    reviewsListEl.appendChild(card);
+  });
+}

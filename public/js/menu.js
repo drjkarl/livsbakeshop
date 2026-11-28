@@ -256,9 +256,15 @@ function renderVarietyCard(item) {
       });
     });
 
-    // Changing size can change the total and the bounds; just revalidate the
-    // current flavor selection against the new size.
-    sizeSelect.addEventListener("change", refresh);
+    // Lock in a box size: clear any flavor picks (the total/bounds just
+    // changed) and recompute. Used both on size change and on first load.
+    function applySize() {
+      selected.clear();
+      refresh();
+    }
+
+    // Changing size changes the total (and the bounds), so start over.
+    sizeSelect.addEventListener("change", applySize);
 
     addBtn.addEventListener("click", () => {
       const { total, price, maxQty, label } = sizeData();
@@ -291,7 +297,10 @@ function renderVarietyCard(item) {
       setTimeout(() => (addBtn.textContent = "Add to Cart"), 1200);
     });
 
-    refresh();
+    // On first load, lock in the first box size's logic — and override any
+    // selection the browser restored from a previous visit (bfcache).
+    sizeSelect.selectedIndex = 0;
+    applySize();
   })();
 
   return card;

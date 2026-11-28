@@ -217,27 +217,33 @@ function renderVarietyCard(item) {
       });
 
       let valid = false;
-      let msg;
+      let text = null; // plain-text prompt/hint
+      let html = null; // the itemized "selected" list
       if (!Number.isFinite(total) || total < 1) {
-        msg = "This box isn't available right now — check back soon!";
+        text = "This box isn't available right now — check back soon!";
       } else if (k === 0) {
         const range = pickMin === effMax ? `${pickMin}` : `${pickMin}–${effMax}`;
-        msg = `Choose your flavors — ${total} cookies split evenly across ${range} of them.`;
+        text = `Choose your flavors — ${total} cookies split evenly across ${range} of them.`;
       } else if (k < pickMin) {
-        msg = `Choose at least ${pickMin} flavor${pickMin === 1 ? "" : "s"} (you have ${k}).`;
+        text = `Choose at least ${pickMin} flavor${pickMin === 1 ? "" : "s"} (you have ${k}).`;
       } else if (total % k !== 0) {
         const ok = divisorsInRange(total, pickMin, effMax);
-        msg = `${total} cookies don't split evenly across ${k} flavors — try ${joinList(ok.map(String), "or")}.`;
+        text = `${total} cookies don't split evenly across ${k} flavors — try ${joinList(ok.map(String), "or")}.`;
       } else {
         valid = true;
         const per = total / k;
-        const parts = flavorEls
+        const lines = flavorEls
           .filter((el) => selected.has(el.dataset.itemId))
-          .map((el) => `${per} of ${titleFor(el.dataset.itemId)}`);
-        msg = `You currently have selected ${joinList(parts)}.`;
+          .map((el) => `<span class="variety-tally-line">${per} of ${titleFor(el.dataset.itemId)}</span>`)
+          .join("");
+        html = `<span class="variety-tally-head">You currently have selected:</span>${lines}`;
       }
 
-      tallyEl.textContent = msg;
+      if (html != null) {
+        tallyEl.innerHTML = html;
+      } else {
+        tallyEl.textContent = text;
+      }
       tallyEl.classList.toggle("is-complete", valid);
       addBtn.disabled = !valid;
     }

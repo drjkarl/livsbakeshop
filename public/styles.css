@@ -534,6 +534,8 @@ a { color: var(--color-brown); }
   line-height: 1.4;
 }
 .variety-tally.is-complete { color: #1e7b3a; font-weight: 600; }
+.variety-tally-head { display: block; }
+.variety-tally-line { display: block; padding-left: 10px; }
 
 .cart-line-selections { color: var(--color-brown-light); font-size: 0.78rem; font-style: italic; }
 

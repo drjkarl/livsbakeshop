@@ -317,6 +317,29 @@ body.admin-dashboard-body {
   background: var(--color-cream);
 }
 #item-photo-preview { width: 100%; max-width: 160px; border-radius: 10px; object-fit: cover; }
+#item-reframe-btn { align-self: flex-start; }
+
+/* Reframe pop-up: the box IS the 4:3 menu frame preview. */
+.reframe-box {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: var(--color-cream-dark);
+  background-repeat: no-repeat;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.reframe-box.is-dragging { cursor: grabbing; }
+.reframe-zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: var(--color-brown);
+}
+.reframe-zoom-row input { flex: 1; }
 /* A variant stacks a main line (label/price/max) and, for variety boxes, a
    second line with the Pick Min/Max flavor bounds. */
 .variant-row {

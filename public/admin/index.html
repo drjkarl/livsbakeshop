@@ -153,6 +153,7 @@
         <input type="file" id="item-photo" accept="image/*">
       </label>
       <img id="item-photo-preview" hidden alt="Preview">
+      <button type="button" id="item-reframe-btn" class="btn-tiny" hidden>Reframe photo (4:3)</button>
 
       <h3 id="variants-heading" class="item-modal-subhead">Quantities &amp; Pricing</h3>
       <div id="variants-container"></div>
@@ -177,6 +178,25 @@
         <button type="submit" class="btn btn-primary">Save Item</button>
       </div>
     </form>
+  </div>
+</div>
+
+<div id="reframe-modal" class="admin-modal" hidden>
+  <div class="admin-modal-content">
+    <h2>Reframe Photo</h2>
+    <p class="admin-gallery-hint">
+      Drag the photo to move it and use the slider to zoom. This preview is the
+      exact 4:3 frame the menu shows.
+    </p>
+    <div id="reframe-box" class="reframe-box"></div>
+    <label class="reframe-zoom-row">Zoom
+      <input type="range" id="reframe-zoom" min="100" max="300" value="100">
+    </label>
+    <div class="admin-modal-actions">
+      <button type="button" id="reframe-center" class="btn btn-outline btn-small">Center</button>
+      <button type="button" id="reframe-cancel" class="btn btn-outline">Cancel</button>
+      <button type="button" id="reframe-save" class="btn btn-primary">Done</button>
+    </div>
   </div>
 </div>
 

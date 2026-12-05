@@ -933,6 +933,29 @@ function renderOrders() {
 const galleryGridEl = document.getElementById("gallery-admin-grid");
 const galleryPhotoInput = document.getElementById("gallery-photo-input");
 const galleryUploadStatus = document.getElementById("gallery-upload-status");
+const galleryToolbarEl = document.getElementById("gallery-admin-toolbar");
+const galleryDeleteSelectedBtn = document.getElementById("gallery-delete-selected");
+const gallerySelectedCountEl = document.getElementById("gallery-selected-count");
+
+let galleryPhotos = [];
+let gallerySortable = null;
+
+// Gallery display order. `sortOrder` (a number, smaller = earlier/top-left) is
+// the source of truth once set. Photos predating it have none, so they sort
+// after any ordered photos, newest-first. Shared shape with public gallery.js.
+function galleryOrder(a, b) {
+  const ao = typeof a.sortOrder === "number" ? a.sortOrder : null;
+  const bo = typeof b.sortOrder === "number" ? b.sortOrder : null;
+  if (ao !== null && bo !== null) return ao - bo;
+  if (ao !== null) return -1;
+  if (bo !== null) return 1;
+  return (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0);
+}
+
+function galleryMinOrder() {
+  const nums = galleryPhotos.map((p) => p.sortOrder).filter((n) => typeof n === "number");
+  return nums.length ? Math.min(...nums) : 0;
+}
 
 const STARTER_GALLERY_IMAGES = [
   "gallery-pecan-pie.jpg",
@@ -952,9 +975,10 @@ async function seedStarterGallery() {
     btn.textContent = "Loading...";
   }
   try {
-    for (const filename of STARTER_GALLERY_IMAGES) {
+    for (let i = 0; i < STARTER_GALLERY_IMAGES.length; i++) {
       await addDoc(collection(db, "gallery"), {
-        imageUrl: `https://livsbakeshop.com/images/${filename}`,
+        imageUrl: `https://livsbakeshop.com/images/${STARTER_GALLERY_IMAGES[i]}`,
+        sortOrder: i,
         createdAt: serverTimestamp(),
       });
     }
@@ -969,13 +993,58 @@ async function seedStarterGallery() {
   }
 }
 
+// Lazily load the drag-reorder library (cached by the browser after the first
+// import). If it can't load, the gallery still works — just without dragging.
+let sortableLib;
+async function getSortable() {
+  if (sortableLib !== undefined) return sortableLib;
+  try {
+    const mod = await import("https://cdn.jsdelivr.net/npm/sortablejs@1.15.6/modular/sortable.esm.js");
+    sortableLib = mod.default;
+  } catch (err) {
+    console.warn("Drag-to-reorder unavailable (couldn't load Sortable):", err);
+    sortableLib = null;
+  }
+  return sortableLib;
+}
+
+function updateGallerySelection() {
+  if (!galleryGridEl) return;
+  const n = galleryGridEl.querySelectorAll(".gallery-select:checked").length;
+  if (galleryDeleteSelectedBtn) galleryDeleteSelectedBtn.disabled = n === 0;
+  if (gallerySelectedCountEl) gallerySelectedCountEl.textContent = n ? `${n} selected` : "";
+  galleryGridEl.querySelectorAll(".gallery-admin-tile").forEach((t) => {
+    t.classList.toggle("is-selected", !!t.querySelector(".gallery-select")?.checked);
+  });
+}
+
+// Write each tile's current position back as its sortOrder, so the order sticks
+// (and matches what the public site shows).
+async function persistGalleryOrder() {
+  const tiles = Array.from(galleryGridEl.querySelectorAll(".gallery-admin-tile"));
+  try {
+    await Promise.all(
+      tiles.map((t, i) => updateDoc(doc(db, "gallery", t.dataset.id), { sortOrder: i }))
+    );
+  } catch (err) {
+    console.error("Couldn't save the new gallery order", err);
+    alert("Couldn't save the new order. Check your connection and try again.");
+  }
+  await loadGalleryAdmin();
+}
+
 async function loadGalleryAdmin() {
   if (!galleryGridEl) return;
+  if (gallerySortable) {
+    gallerySortable.destroy();
+    gallerySortable = null;
+  }
   galleryGridEl.innerHTML = "<p>Loading…</p>";
-  const snap = await getDocs(query(collection(db, "gallery"), orderBy("createdAt", "asc")));
-  const photos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const snap = await getDocs(collection(db, "gallery"));
+  galleryPhotos = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(galleryOrder);
 
-  if (photos.length === 0) {
+  if (galleryPhotos.length === 0) {
+    if (galleryToolbarEl) galleryToolbarEl.hidden = true;
     galleryGridEl.innerHTML = `
       <p>No photos yet — add some above.</p>
       <p style="margin-top:12px;color:var(--color-brown-light);font-size:0.9rem;">
@@ -987,33 +1056,66 @@ async function loadGalleryAdmin() {
     return;
   }
 
+  if (galleryToolbarEl) galleryToolbarEl.hidden = false;
   galleryGridEl.innerHTML = "";
-  photos.forEach((photo) => {
+  galleryPhotos.forEach((photo) => {
     const tile = document.createElement("div");
     tile.className = "gallery-admin-tile";
+    tile.dataset.id = photo.id;
+    tile.dataset.storagePath = photo.storagePath || "";
     tile.innerHTML = `
-      <img src="${photo.imageUrl}" alt="">
-      <button type="button" class="gallery-admin-delete btn-tiny danger" data-id="${photo.id}">Delete</button>
+      <label class="gallery-admin-check">
+        <input type="checkbox" class="gallery-select" aria-label="Select photo">
+      </label>
+      <img src="${photo.imageUrl}" alt="" draggable="false">
     `;
-    tile.querySelector(".gallery-admin-delete").addEventListener("click", async (e) => {
-      if (!confirm("Delete this photo? This cannot be undone.")) return;
-      const delBtn = e.currentTarget;
-      delBtn.disabled = true;
-      // Only try to delete the Storage object for our own uploads — starter
-      // images point at site-hosted files with no matching Storage object.
-      if (photo.storagePath) {
-        try {
-          await deleteObject(ref(storage, photo.storagePath));
-        } catch (err) {
-          console.warn("Could not delete gallery image from Storage:", err);
-        }
-      }
-      await deleteDoc(doc(db, "gallery", photo.id));
-      await loadGalleryAdmin();
-    });
     galleryGridEl.appendChild(tile);
   });
+  updateGallerySelection();
+
+  const Sortable = await getSortable();
+  if (Sortable) {
+    gallerySortable = new Sortable(galleryGridEl, {
+      animation: 150,
+      // Don't start a drag from the checkbox; let it toggle normally.
+      filter: ".gallery-admin-check",
+      preventOnFilter: false,
+      onEnd: persistGalleryOrder,
+    });
+  }
 }
+
+// Checkbox toggling (delegated; the grid is re-rendered on every load).
+galleryGridEl?.addEventListener("change", (e) => {
+  if (e.target.classList.contains("gallery-select")) updateGallerySelection();
+});
+
+galleryDeleteSelectedBtn?.addEventListener("click", async () => {
+  const tiles = Array.from(galleryGridEl.querySelectorAll(".gallery-admin-tile")).filter(
+    (t) => t.querySelector(".gallery-select")?.checked
+  );
+  if (tiles.length === 0) return;
+  if (!confirm(`Delete ${tiles.length} selected photo(s)? This cannot be undone.`)) return;
+  galleryDeleteSelectedBtn.disabled = true;
+  for (const tile of tiles) {
+    const sp = tile.dataset.storagePath;
+    // Only our own uploads have a Storage object; starter images point at
+    // site-hosted files with none.
+    if (sp) {
+      try {
+        await deleteObject(ref(storage, sp));
+      } catch (err) {
+        console.warn("Could not delete gallery image from Storage:", err);
+      }
+    }
+    try {
+      await deleteDoc(doc(db, "gallery", tile.dataset.id));
+    } catch (err) {
+      console.error("Could not delete gallery doc:", err);
+    }
+  }
+  await loadGalleryAdmin();
+});
 
 galleryPhotoInput?.addEventListener("change", async () => {
   const files = Array.from(galleryPhotoInput.files || []);
@@ -1021,6 +1123,9 @@ galleryPhotoInput?.addEventListener("change", async () => {
 
   galleryUploadStatus.hidden = false;
   let done = 0;
+  // Prepend new photos: give them sortOrder values below the current minimum,
+  // in selection order, so the first file picked ends up top-left.
+  let nextOrder = galleryMinOrder() - files.length;
 
   for (const file of files) {
     galleryUploadStatus.textContent = `Uploading ${done + 1} of ${files.length}...`;
@@ -1033,8 +1138,10 @@ galleryPhotoInput?.addEventListener("change", async () => {
       await addDoc(collection(db, "gallery"), {
         imageUrl,
         storagePath,
+        sortOrder: nextOrder,
         createdAt: serverTimestamp(),
       });
+      nextOrder++;
       done++;
     } catch (err) {
       console.error("Gallery upload failed", err);

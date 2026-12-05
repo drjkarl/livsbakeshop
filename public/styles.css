@@ -368,6 +368,11 @@ a { color: var(--color-brown); }
   object-fit: cover;
   display: block;
 }
+/* Non-destructive reframed photo: positioned/zoomed via admin "Reframe". */
+.menu-card-photo--framed {
+  background-repeat: no-repeat;
+  background-color: var(--color-blush);
+}
 .menu-card-photo--placeholder {
   background: var(--color-blush);
   display: flex;

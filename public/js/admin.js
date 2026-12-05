@@ -62,6 +62,7 @@ const variantsContainer = document.getElementById("variants-container");
 const variantsHeading = document.getElementById("variants-heading");
 const photoInput = document.getElementById("item-photo");
 const photoPreview = document.getElementById("item-photo-preview");
+const reframeBtn = document.getElementById("item-reframe-btn");
 const varietyFields = document.getElementById("variety-fields");
 const varietySubitemSelect = document.getElementById("variety-subitem-select");
 const varietySubitemVariant = document.getElementById("variety-subitem-variant");
@@ -69,6 +70,9 @@ const varietySubitemsListEl = document.getElementById("variety-subitems-list");
 
 let editingItemId = null;
 let editingExistingImageUrl = null;
+// Non-destructive 4:3 framing for the item's photo: { scale, x, y } as
+// background-size %/background-position %. null = default (cover, centered).
+let editingImageFit = null;
 // Status applied to the NEXT newly-created item: "visible" for a normal menu
 // item, "private" for a custom order (link-only), "component" for a box
 // ingredient (never on the menu, selectable inside a variety box).
@@ -150,6 +154,8 @@ function openItemModal(item = null) {
   variantsContainer.innerHTML = "";
   photoPreview.hidden = true;
   editingExistingImageUrl = null;
+  editingImageFit = null;
+  if (reframeBtn) reframeBtn.hidden = true;
   varietySubitems = [];
 
   const isVariety = item ? !!item.isVariety : newItemStatus === "variety";
@@ -163,9 +169,11 @@ function openItemModal(item = null) {
     document.getElementById("item-title").value = item.title;
     document.getElementById("item-ingredients").value = item.ingredients;
     editingExistingImageUrl = item.imageUrl || null;
+    editingImageFit = item.imageFit || null;
     if (item.imageUrl) {
       photoPreview.src = item.imageUrl;
       photoPreview.hidden = false;
+      if (reframeBtn) reframeBtn.hidden = false;
     }
     (item.variants || []).forEach((v) => variantsContainer.appendChild(variantRowTemplate(v)));
     if (isVariety) {
@@ -298,7 +306,127 @@ photoInput.addEventListener("change", () => {
   if (!file) return;
   photoPreview.src = URL.createObjectURL(file);
   photoPreview.hidden = false;
+  // A new photo invalidates any saved framing; let them reframe the new one.
+  editingImageFit = null;
+  if (reframeBtn) reframeBtn.hidden = false;
 });
+
+// ---------- Photo reframing (non-destructive 4:3 pan/zoom) ----------
+// The framing is stored as { scale, x, y }: background-size width % and
+// background-position %, both relative to the 4:3 box, so they reproduce
+// identically at any size on the public menu. scale === coverPct means a plain
+// "cover" fit; higher zooms in. Panning (x/y, 0–100) is only possible once
+// zoomed past the covering baseline.
+const reframeModal = document.getElementById("reframe-modal");
+const reframeBox = document.getElementById("reframe-box");
+const reframeZoom = document.getElementById("reframe-zoom");
+
+let rf = { src: "", imgAspect: 4 / 3, coverPct: 100, scale: 100, x: 50, y: 50 };
+
+function coverPctFor(naturalW, naturalH) {
+  const imgAspect = naturalW / naturalH;
+  const frameAspect = 4 / 3;
+  // background-size single value sets width %; "cover" needs width big enough
+  // that the (proportional) height also fills. For a wide image that's >100%.
+  // Round up so the baseline always fully covers (never a sub-pixel gap).
+  return Math.max(100, Math.ceil((imgAspect / frameAspect) * 100));
+}
+
+function applyReframe() {
+  reframeBox.style.backgroundImage = `url('${rf.src}')`;
+  reframeBox.style.backgroundSize = `${rf.scale}%`;
+  reframeBox.style.backgroundPosition = `${rf.x}% ${rf.y}%`;
+}
+
+function openReframe() {
+  const file = photoInput.files[0];
+  const src = file ? URL.createObjectURL(file) : editingExistingImageUrl;
+  if (!src) return;
+  const probe = new Image();
+  probe.onload = () => {
+    rf.src = src;
+    rf.imgAspect = probe.naturalWidth / probe.naturalHeight;
+    rf.coverPct = coverPctFor(probe.naturalWidth, probe.naturalHeight);
+    const f = editingImageFit;
+    rf.scale = f && typeof f.scale === "number" ? f.scale : rf.coverPct;
+    rf.x = f && typeof f.x === "number" ? f.x : 50;
+    rf.y = f && typeof f.y === "number" ? f.y : 50;
+    // Slider is a multiplier of the covering baseline (100% = cover).
+    reframeZoom.value = String(Math.max(100, Math.round((rf.scale / rf.coverPct) * 100)));
+    applyReframe();
+    reframeModal.hidden = false;
+  };
+  probe.onerror = () => alert("Couldn't load that photo to reframe it.");
+  probe.src = src;
+}
+
+function closeReframe() {
+  reframeModal.hidden = true;
+}
+
+reframeBtn?.addEventListener("click", openReframe);
+document.getElementById("reframe-cancel").addEventListener("click", closeReframe);
+reframeModal.addEventListener("click", (e) => {
+  if (e.target === reframeModal) closeReframe();
+});
+
+reframeZoom.addEventListener("input", () => {
+  rf.scale = Math.round(rf.coverPct * (parseInt(reframeZoom.value, 10) / 100));
+  applyReframe();
+});
+
+document.getElementById("reframe-center").addEventListener("click", () => {
+  rf.scale = rf.coverPct;
+  rf.x = 50;
+  rf.y = 50;
+  reframeZoom.value = "100";
+  applyReframe();
+});
+
+document.getElementById("reframe-save").addEventListener("click", () => {
+  // Save as default (centered cover) when there's nothing to persist.
+  editingImageFit =
+    rf.scale <= rf.coverPct && rf.x === 50 && rf.y === 50
+      ? null
+      : { scale: rf.scale, x: Math.round(rf.x), y: Math.round(rf.y) };
+  closeReframe();
+});
+
+// Drag to pan. The pan range depends on how far the image overflows the box at
+// the current zoom; with no overflow in an axis, that axis can't move.
+let dragging = false;
+let dragStart = null;
+reframeBox.addEventListener("pointerdown", (e) => {
+  dragging = true;
+  dragStart = { px: e.clientX, py: e.clientY, x: rf.x, y: rf.y };
+  reframeBox.classList.add("is-dragging");
+  reframeBox.setPointerCapture(e.pointerId);
+});
+reframeBox.addEventListener("pointermove", (e) => {
+  if (!dragging) return;
+  const boxW = reframeBox.clientWidth;
+  const boxH = reframeBox.clientHeight;
+  const dispW = (boxW * rf.scale) / 100;
+  const dispHeight = dispW / rf.imgAspect;
+  // Overflow = how many px the image exceeds the box in each axis.
+  const overflowW = Math.max(0, dispW - boxW);
+  const overflowH = Math.max(0, dispHeight - boxH);
+  if (overflowW > 0) {
+    rf.x = Math.min(100, Math.max(0, dragStart.x - ((e.clientX - dragStart.px) / overflowW) * 100));
+  }
+  if (overflowH > 0) {
+    rf.y = Math.min(100, Math.max(0, dragStart.y - ((e.clientY - dragStart.py) / overflowH) * 100));
+  }
+  applyReframe();
+});
+function endDrag(e) {
+  if (!dragging) return;
+  dragging = false;
+  reframeBox.classList.remove("is-dragging");
+  try { reframeBox.releasePointerCapture(e.pointerId); } catch {}
+}
+reframeBox.addEventListener("pointerup", endDrag);
+reframeBox.addEventListener("pointercancel", endDrag);
 
 function collectVariants() {
   return Array.from(variantsContainer.querySelectorAll(".variant-row")).map((row) => {
@@ -459,6 +587,7 @@ itemForm.addEventListener("submit", async (e) => {
       ingredients,
       variants,
       imageUrl,
+      imageFit: editingImageFit ?? null,
       ...extra,
       updatedAt: serverTimestamp(),
     });

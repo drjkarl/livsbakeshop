@@ -3,6 +3,18 @@ import { addToCart } from "./cart.js";
 
 const grid = document.getElementById("menu-grid");
 
+// The 4:3 photo frame. When an item has non-destructive framing (imageFit:
+// {scale,x,y}, set in the admin reframe tool), render it as a background with
+// those values so the chosen crop/zoom shows; otherwise a plain cover <img>.
+function menuPhotoHtml(item) {
+  const url = item.imageUrl || "images/logo.png?v=2";
+  const f = item.imageFit;
+  if (item.imageUrl && f && typeof f.scale === "number") {
+    return `<div class="menu-card-photo menu-card-photo--framed" style="background-image:url('${url}');background-size:${f.scale}%;background-position:${f.x}% ${f.y}%;"></div>`;
+  }
+  return `<div class="menu-card-photo"><img src="${url}" alt="${item.title || ""}"></div>`;
+}
+
 function renderItemCard(item) {
   const card = document.createElement("div");
   card.className = "menu-card";
@@ -12,9 +24,7 @@ function renderItemCard(item) {
     .join("");
 
   card.innerHTML = `
-    <div class="menu-card-photo">
-      <img src="${item.imageUrl || "images/logo.png?v=2"}" alt="${item.title}">
-    </div>
+    ${menuPhotoHtml(item)}
     <h3>${item.title}</h3>
     <p>${item.ingredients}</p>
     <div class="menu-card-order">
@@ -135,9 +145,7 @@ function renderVarietyCard(item) {
   const card = document.createElement("div");
   card.className = "menu-card menu-card--variety";
   card.innerHTML = `
-    <div class="menu-card-photo">
-      <img src="${item.imageUrl || "images/logo.png?v=2"}" alt="${item.title}">
-    </div>
+    ${menuPhotoHtml(item)}
     <h3>${item.title}</h3>
     <p>${item.ingredients}</p>
     <p class="menu-variety-loading">Loading options…</p>

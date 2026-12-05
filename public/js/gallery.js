@@ -1,4 +1,16 @@
-import { db, collection, getDocs, query, orderBy } from "./firebase-init.js";
+import { db, collection, getDocs } from "./firebase-init.js";
+
+// Gallery display order — must match the admin (admin.js galleryOrder):
+// `sortOrder` (smaller = earlier) wins; photos without one sort after any that
+// have it, newest-first.
+function galleryOrder(a, b) {
+  const ao = typeof a.sortOrder === "number" ? a.sortOrder : null;
+  const bo = typeof b.sortOrder === "number" ? b.sortOrder : null;
+  if (ao !== null && bo !== null) return ao - bo;
+  if (ao !== null) return -1;
+  if (bo !== null) return 1;
+  return (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0);
+}
 
 const track = document.getElementById("gallery-track");
 const prevBtn = document.getElementById("gallery-prev");
@@ -202,8 +214,8 @@ function startRotator(photos) {
 
 async function loadGallery() {
   try {
-    const snap = await getDocs(query(collection(db, "gallery"), orderBy("createdAt", "asc")));
-    const photos = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const snap = await getDocs(collection(db, "gallery"));
+    const photos = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(galleryOrder);
 
     // The Gallery section loops through the full set; the rotator beside
     // "Ready to Order?" draws from the same pool (it may repeat a photo

@@ -512,12 +512,32 @@ body.admin-dashboard-body {
   aspect-ratio: 1 / 1;
 }
 .gallery-admin-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.gallery-admin-delete {
+.gallery-admin-tile { cursor: grab; }
+.gallery-admin-tile.sortable-chosen { cursor: grabbing; }
+.gallery-admin-tile.sortable-ghost { opacity: 0.4; }
+.gallery-admin-tile.is-selected { outline: 3px solid var(--color-blush-dark); outline-offset: -3px; }
+
+/* Select checkbox, top-left corner of each photo. */
+.gallery-admin-check {
   position: absolute;
-  bottom: 8px;
-  right: 8px;
+  top: 8px;
   left: 8px;
+  z-index: 2;
   background: rgba(255, 255, 255, 0.92);
+  border-radius: 6px;
+  padding: 4px;
+  display: inline-flex;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.gallery-admin-check input { width: 18px; height: 18px; cursor: pointer; margin: 0; }
+
+/* Toolbar with the "Delete selected" action. */
+.gallery-admin-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
 }
 
 /* Order filters */

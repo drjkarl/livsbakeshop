@@ -75,8 +75,13 @@
     <p class="admin-gallery-hint">
       Shown on the site in a looping row (Gallery section) and the rotating photo
       next to &ldquo;Ready to Order?&rdquo;. The pool is split between the two automatically.
+      Drag photos to reorder them; new photos are added first.
     </p>
     <div id="gallery-upload-status" class="gallery-upload-status" hidden></div>
+    <div id="gallery-admin-toolbar" class="gallery-admin-toolbar" hidden>
+      <button type="button" id="gallery-delete-selected" class="btn-tiny danger" disabled>Delete selected</button>
+      <span id="gallery-selected-count" class="admin-gallery-hint"></span>
+    </div>
     <div id="gallery-admin-grid" class="gallery-admin-grid"></div>
   </section>
 

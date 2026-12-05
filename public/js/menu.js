@@ -259,7 +259,7 @@ function renderVarietyCard(item) {
         text = "This box isn't available right now — check back soon!";
       } else if (k === 0) {
         const range = pickMin === effMax ? `${pickMin}` : `${pickMin}–${effMax}`;
-        text = `Choose your flavors — ${total} cookies split evenly across ${range} of them.`;
+        text = `Choose your flavors — ${total} cookies split evenly across ${range} items`;
       } else if (k < pickMin) {
         text = `Choose at least ${pickMin} flavor${pickMin === 1 ? "" : "s"} (you have ${k}).`;
       } else if (total % k !== 0) {

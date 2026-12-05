@@ -132,20 +132,27 @@ function renderDrawer() {
 }
 
 function setupDrawer() {
-  const cartBtn = document.getElementById("cart-btn");
   const drawer = document.getElementById("cart-drawer");
   const closeBtn = document.getElementById("cart-drawer-close");
   const overlay = document.getElementById("cart-drawer-overlay");
-  if (!cartBtn || !drawer) return;
+  if (!drawer) return;
 
-  cartBtn.addEventListener("click", () => {
+  const openDrawer = () => {
     renderDrawer();
     drawer.hidden = false;
+  };
+  // The header cart icon and any element marked [data-open-cart] (e.g. the
+  // menu's "Go to Checkout" button) open the cart drawer.
+  document.querySelectorAll("#cart-btn, [data-open-cart]").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.preventDefault();
+      openDrawer();
+    });
   });
-  closeBtn.addEventListener("click", () => {
+  closeBtn?.addEventListener("click", () => {
     drawer.hidden = true;
   });
-  overlay.addEventListener("click", () => {
+  overlay?.addEventListener("click", () => {
     drawer.hidden = true;
   });
 }

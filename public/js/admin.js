@@ -664,8 +664,9 @@ async function seedStarterMenu() {
 }
 
 // Build one table row for an item, wiring up its edit/toggle/copylink/delete
-// handlers. Shared by both the regular-menu and custom-order tables.
-function buildItemRow(item) {
+// handlers. Shared by the regular-menu, components, and custom-order tables.
+// `withHandle` adds a drag grip (regular menu only, where order matters).
+function buildItemRow(item, withHandle = false) {
   const variantSummary = (item.variants || [])
     .map((v) => {
       // Components carry only a label (no price/qty), so show just that.
@@ -705,7 +706,12 @@ function buildItemRow(item) {
 
   const row = document.createElement("tr");
   row.className = item.status === "hidden" ? "row-hidden" : "";
+  row.dataset.id = item.id;
+  const handleCell = withHandle
+    ? '<td class="col-drag"><span class="drag-handle" title="Drag to reorder">⠿</span></td>'
+    : "";
   row.innerHTML = `
+    ${handleCell}
     <td class="col-photo"><img src="${item.imageUrl || "../images/logo.png?v=2"}" alt=""></td>
     <td>
       <div class="item-title">${item.title}</div>
@@ -779,14 +785,44 @@ function buildItemRow(item) {
   return row;
 }
 
-// Render a set of items into a container as a table. Returns nothing; writes
-// directly into `container`.
-function renderItemTable(container, items) {
+// Menu display order: `menuOrder` (a number, smaller = earlier) wins once set;
+// items without it sort after, alphabetically (the old default). Shared shape
+// with the public menu.js.
+function menuOrderCompare(a, b) {
+  const ao = typeof a.menuOrder === "number" ? a.menuOrder : null;
+  const bo = typeof b.menuOrder === "number" ? b.menuOrder : null;
+  if (ao !== null && bo !== null) return ao - bo;
+  if (ao !== null) return -1;
+  if (bo !== null) return 1;
+  return (a.title || "").localeCompare(b.title || "");
+}
+
+let menuSortable = null;
+
+// Write each row's current position back as its menuOrder so the order sticks
+// and the public menu matches.
+async function persistMenuOrder(tbody) {
+  const rows = Array.from(tbody.querySelectorAll("tr[data-id]"));
+  try {
+    await Promise.all(
+      rows.map((r, i) => updateDoc(doc(db, "items", r.dataset.id), { menuOrder: i }))
+    );
+  } catch (err) {
+    console.error("Couldn't save the menu order", err);
+    alert("Couldn't save the new order. Check your connection and try again.");
+  }
+  await loadItems();
+}
+
+// Render a set of items into a container as a table. With { sortable: true },
+// rows get a drag grip and can be reordered (used for the regular menu).
+async function renderItemTable(container, items, { sortable = false } = {}) {
   const table = document.createElement("table");
   table.className = "admin-item-table";
   table.innerHTML = `
     <thead>
       <tr>
+        ${sortable ? '<th class="col-drag"></th>' : ""}
         <th class="col-photo"></th>
         <th>Item</th>
         <th>Quantities &amp; Pricing</th>
@@ -797,11 +833,26 @@ function renderItemTable(container, items) {
     <tbody></tbody>
   `;
   const tbody = table.querySelector("tbody");
-  items.forEach((item) => tbody.appendChild(buildItemRow(item)));
+  items.forEach((item) => tbody.appendChild(buildItemRow(item, sortable)));
   container.appendChild(table);
+
+  if (sortable) {
+    const Sortable = await getSortable();
+    if (Sortable) {
+      menuSortable = new Sortable(tbody, {
+        animation: 150,
+        handle: ".drag-handle",
+        onEnd: () => persistMenuOrder(tbody),
+      });
+    }
+  }
 }
 
 async function loadItems() {
+  if (menuSortable) {
+    menuSortable.destroy();
+    menuSortable = null;
+  }
   itemsListEl.innerHTML = "<p>Loading…</p>";
   if (componentsListEl) componentsListEl.innerHTML = "";
   if (customOrdersListEl) customOrdersListEl.innerHTML = "";
@@ -816,7 +867,9 @@ async function loadItems() {
 
   // Regular menu = visible/hidden items and variety boxes (both show on the
   // menu). Components and private custom orders live in their own sections.
-  const regular = items.filter((i) => i.status !== "private" && i.status !== "component");
+  const regular = items
+    .filter((i) => i.status !== "private" && i.status !== "component")
+    .sort(menuOrderCompare);
   const components = items.filter((i) => i.status === "component");
   const custom = items.filter((i) => i.status === "private");
 
@@ -841,7 +894,7 @@ async function loadItems() {
       `<strong>${visibleCount}</strong> shown on the website &middot; ` +
       `<strong>${hiddenCount}</strong> hidden (saved for later)`;
     itemsListEl.appendChild(summary);
-    renderItemTable(itemsListEl, regular);
+    renderItemTable(itemsListEl, regular, { sortable: true });
   }
 
   // ----- Variety components (menu-hidden) -----

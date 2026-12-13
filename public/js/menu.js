@@ -3,6 +3,18 @@ import { addToCart } from "./cart.js";
 
 const grid = document.getElementById("menu-grid");
 
+// Menu display order — must match the admin (admin.js menuOrderCompare):
+// `menuOrder` (smaller = earlier) wins; items without it sort after,
+// alphabetically.
+function menuOrderCompare(a, b) {
+  const ao = typeof a.menuOrder === "number" ? a.menuOrder : null;
+  const bo = typeof b.menuOrder === "number" ? b.menuOrder : null;
+  if (ao !== null && bo !== null) return ao - bo;
+  if (ao !== null) return -1;
+  if (bo !== null) return 1;
+  return (a.title || "").localeCompare(b.title || "");
+}
+
 // The 4:3 photo frame. When an item has non-destructive framing (imageFit:
 // {scale,x,y}, set in the admin reframe tool), render it as a background with
 // those values so the chosen crop/zoom shows; otherwise a plain cover <img>.
@@ -391,7 +403,7 @@ async function loadMenu() {
     const items = snap.docs
       .map((d) => ({ id: d.id, ...d.data() }))
       .filter((item) => Array.isArray(item.variants) && item.variants.length > 0)
-      .sort((a, b) => (a.title || "").localeCompare(b.title || ""));
+      .sort(menuOrderCompare);
 
     grid.innerHTML = "";
     if (items.length === 0) {

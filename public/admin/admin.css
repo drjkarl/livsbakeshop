@@ -471,6 +471,11 @@ body.admin-dashboard-body {
   font-size: 0.85rem;
   padding-left: 14px;
 }
+.admin-order-line-ingredients {
+  color: var(--color-brown-light);
+  font-size: 0.82rem;
+  padding-left: 14px;
+}
 
 /* Orders */
 .admin-order-card {

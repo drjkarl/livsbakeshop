@@ -492,7 +492,16 @@ body.admin-dashboard-body {
 .admin-order-lines div { padding: 2px 0; }
 .admin-order-totals { font-size: 0.9rem; color: var(--color-ink); margin-bottom: 10px; }
 .admin-order-totals strong { color: var(--color-brown); }
-.admin-order-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-order-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.invoice-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--color-brown-light);
+  cursor: pointer;
+}
+.invoice-opt input { margin: 0; cursor: pointer; }
 .admin-order-status-badge {
   font-size: 0.75rem;
   font-weight: 700;

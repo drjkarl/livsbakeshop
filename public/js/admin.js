@@ -983,8 +983,24 @@ toggleCancelledBtn?.addEventListener("click", () => {
 
 async function loadOrders() {
   ordersListEl.innerHTML = "<p>Loading…</p>";
-  const snap = await getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc")));
-  allOrders = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  // Orders don't store ingredients, so enrich each line from the current item
+  // (by itemId) for both the cards and the invoice. Existing orders included.
+  const [ordersSnap, itemsSnap] = await Promise.all([
+    getDocs(query(collection(db, "orders"), orderBy("createdAt", "desc"))),
+    getDocs(collection(db, "items")),
+  ]);
+  const ingredientsById = {};
+  itemsSnap.forEach((d) => {
+    ingredientsById[d.id] = (d.data().ingredients || "").trim();
+  });
+  allOrders = ordersSnap.docs.map((d) => {
+    const order = { id: d.id, ...d.data() };
+    order.lineItems = (order.lineItems || []).map((li) => ({
+      ...li,
+      ingredients: (li.ingredients || ingredientsById[li.itemId] || "").trim(),
+    }));
+    return order;
+  });
   renderOrders();
 }
 
@@ -1020,7 +1036,10 @@ function renderOrders() {
           .map((s) => `${s.quantity} ${s.title}`)
           .join(" · ");
         const picksLine = picks ? `<div class="admin-order-line-picks">${picks}</div>` : "";
-        return `<div>${li.quantity}&times; ${li.itemTitle} (${li.variantLabel}) — $${li.lineTotal.toFixed(2)}${picksLine}</div>`;
+        const ingLine = li.ingredients
+          ? `<div class="admin-order-line-ingredients">${escHtml(li.ingredients)}</div>`
+          : "";
+        return `<div>${li.quantity}&times; ${li.itemTitle} (${li.variantLabel}) — $${li.lineTotal.toFixed(2)}${ingLine}${picksLine}</div>`;
       })
       .join("");
 
@@ -1141,11 +1160,12 @@ function buildInvoiceHtml(order) {
         .map((s) => `${s.quantity} ${escHtml(s.title)}`)
         .join(" · ");
       const picksRow = picks ? `<div class="inv-picks">${picks}</div>` : "";
+      const ingRow = li.ingredients ? `<div class="inv-ingredients">${escHtml(li.ingredients)}</div>` : "";
       return `<tr>
         <td class="inv-qty">${Number(li.quantity) || 0}</td>
         <td><span class="inv-item">${escHtml(li.itemTitle)}</span>${
           li.variantLabel ? ` <span class="inv-variant">(${escHtml(li.variantLabel)})</span>` : ""
-        }${picksRow}</td>
+        }${ingRow}${picksRow}</td>
         <td class="inv-num">${unit}</td>
         <td class="inv-num">${money(li.lineTotal)}</td>
       </tr>`;
@@ -1188,6 +1208,7 @@ function buildInvoiceHtml(order) {
   .inv-num { text-align: right; white-space: nowrap; }
   th.inv-num { text-align: right; }
   .inv-variant { color: #6b6b6b; }
+  .inv-ingredients { color: #6b6b6b; font-size: 0.82rem; margin-top: 3px; }
   .inv-picks { color: #6b6b6b; font-size: 0.82rem; font-style: italic; margin-top: 3px; }
   .inv-totals { width: 280px; margin-left: auto; }
   .inv-totals table { width: 100%; border-collapse: collapse; }

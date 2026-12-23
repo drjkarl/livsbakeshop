@@ -1056,6 +1056,7 @@ function renderOrders() {
         </span>
       </div>
       <div class="admin-order-actions">
+        <button class="btn-tiny" data-action="invoice">Create Invoice</button>
         ${stillOwed > 0 && !order.paymentConfirmed ? `<button class="btn-tiny" data-action="confirm-payment">Got $${order.amountDueNow.toFixed(2)}</button>` : ""}
         ${stillOwed > 0 ? `<button class="btn-tiny" data-action="paid-full">Mark Paid in Full</button>` : ""}
         ${order.orderStatus !== "completed" ? `<button class="btn-tiny" data-action="complete">Mark Completed</button>` : ""}
@@ -1107,8 +1108,160 @@ function renderOrders() {
       });
     }
 
+    card.querySelector('[data-action="invoice"]').addEventListener("click", () => openInvoice(order));
+
     ordersListEl.appendChild(card);
   });
+}
+
+// ---------- Invoices ----------
+// Opens a print-ready invoice for an order in a new tab. The browser's print
+// dialog handles both Print and "Save as PDF" (download), so no PDF library is
+// needed. All order data is customer-entered, so everything is escaped.
+const INVOICE_BUSINESS = {
+  name: "Liv's Bake Shop",
+  tagline: "Baked fresh to order",
+  venmo: "@LivsBakeShopSC",
+};
+
+function buildInvoiceHtml(order) {
+  const money = (n) => `$${Number(n || 0).toFixed(2)}`;
+  const orderDate = order.createdAt?.toDate
+    ? order.createdAt.toDate().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+    : "";
+  const invoiceNo = escHtml(order.venmoRef || order.id || "");
+  const amountPaid = orderAmountPaid(order);
+  const balance = Math.max(Number(order.subtotal) - amountPaid, 0);
+
+  const rows = (order.lineItems || [])
+    .map((li) => {
+      const unit = typeof li.unitPrice === "number" ? money(li.unitPrice) : "";
+      const picks = (li.selections || [])
+        .filter((s) => s.quantity > 0)
+        .map((s) => `${s.quantity} ${escHtml(s.title)}`)
+        .join(" · ");
+      const picksRow = picks ? `<div class="inv-picks">${picks}</div>` : "";
+      return `<tr>
+        <td class="inv-qty">${Number(li.quantity) || 0}</td>
+        <td><span class="inv-item">${escHtml(li.itemTitle)}</span>${
+          li.variantLabel ? ` <span class="inv-variant">(${escHtml(li.variantLabel)})</span>` : ""
+        }${picksRow}</td>
+        <td class="inv-num">${unit}</td>
+        <td class="inv-num">${money(li.lineTotal)}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const paidRow =
+    amountPaid > 0
+      ? `<tr><td>Paid${order.paymentConfirmed ? "" : " (unconfirmed)"}</td><td class="inv-num">&minus;${money(amountPaid)}</td></tr>`
+      : "";
+  const balanceLabel = balance > 0 ? "Balance due" : "Paid in full";
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice ${invoiceNo} — ${escHtml(order.customerName || "")}</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; color: #2b2b2b; margin: 0; background: #f4f1ec; }
+  .inv-sheet { max-width: 720px; margin: 24px auto; background: #fff; padding: 40px; border-radius: 10px; box-shadow: 0 2px 16px rgba(0,0,0,0.08); }
+  .inv-toolbar { max-width: 720px; margin: 16px auto 0; display: flex; gap: 10px; justify-content: flex-end; }
+  .inv-toolbar button { font: inherit; padding: 9px 18px; border-radius: 999px; border: 1.5px solid #8a3a44; cursor: pointer; }
+  .inv-print { background: #8a3a44; color: #fff; }
+  .inv-close { background: #fff; color: #8a3a44; }
+  .inv-head { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #8a3a44; padding-bottom: 18px; margin-bottom: 24px; }
+  .inv-biz h1 { margin: 0; font-size: 1.5rem; color: #8a3a44; }
+  .inv-biz p { margin: 2px 0 0; color: #6b6b6b; font-size: 0.9rem; }
+  .inv-title { text-align: right; }
+  .inv-title h2 { margin: 0; letter-spacing: 0.12em; text-transform: uppercase; color: #8a3a44; font-size: 1.1rem; }
+  .inv-title p { margin: 4px 0 0; font-size: 0.88rem; color: #4b4b4b; }
+  .inv-parties { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+  .inv-parties h3 { margin: 0 0 6px; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: #8a3a44; }
+  .inv-parties p { margin: 2px 0; font-size: 0.95rem; }
+  table.inv-lines { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+  table.inv-lines th { text-align: left; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: #8a3a44; border-bottom: 1.5px solid #e4ddd4; padding: 8px 10px; }
+  table.inv-lines td { padding: 10px; border-bottom: 1px solid #efe9e1; vertical-align: top; font-size: 0.95rem; }
+  .inv-qty { width: 48px; }
+  .inv-num { text-align: right; white-space: nowrap; }
+  th.inv-num { text-align: right; }
+  .inv-variant { color: #6b6b6b; }
+  .inv-picks { color: #6b6b6b; font-size: 0.82rem; font-style: italic; margin-top: 3px; }
+  .inv-totals { width: 280px; margin-left: auto; }
+  .inv-totals table { width: 100%; border-collapse: collapse; }
+  .inv-totals td { padding: 6px 10px; font-size: 0.95rem; }
+  .inv-totals tr.inv-grand td { border-top: 2px solid #8a3a44; font-weight: 700; font-size: 1.05rem; padding-top: 10px; }
+  .inv-pay { margin-top: 28px; padding: 14px 16px; background: #faf6f0; border-radius: 8px; font-size: 0.9rem; color: #4b4b4b; }
+  .inv-foot { margin-top: 28px; text-align: center; color: #8a3a44; font-size: 0.95rem; }
+  @media print {
+    body { background: #fff; }
+    .inv-sheet { box-shadow: none; margin: 0; max-width: none; padding: 0; border-radius: 0; }
+    .inv-toolbar { display: none; }
+  }
+</style>
+</head>
+<body>
+  <div class="inv-toolbar">
+    <button type="button" class="inv-print" onclick="window.print()">Print / Save as PDF</button>
+    <button type="button" class="inv-close" onclick="window.close()">Close</button>
+  </div>
+  <div class="inv-sheet">
+    <div class="inv-head">
+      <div class="inv-biz">
+        <h1>${escHtml(INVOICE_BUSINESS.name)}</h1>
+        <p>${escHtml(INVOICE_BUSINESS.tagline)}</p>
+      </div>
+      <div class="inv-title">
+        <h2>Invoice</h2>
+        <p>No. ${invoiceNo}</p>
+        ${orderDate ? `<p>${orderDate}</p>` : ""}
+      </div>
+    </div>
+    <div class="inv-parties">
+      <div>
+        <h3>Billed to</h3>
+        <p><strong>${escHtml(order.customerName || "")}</strong></p>
+        ${order.customerPhone ? `<p>${escHtml(order.customerPhone)}</p>` : ""}
+        ${order.pickupNote ? `<p>${escHtml(order.pickupNote)}</p>` : ""}
+      </div>
+      <div class="inv-title">
+        <h3>Status</h3>
+        <p>${escHtml(order.orderStatus || "")}</p>
+      </div>
+    </div>
+    <table class="inv-lines">
+      <thead>
+        <tr><th class="inv-qty">Qty</th><th>Item</th><th class="inv-num">Unit</th><th class="inv-num">Amount</th></tr>
+      </thead>
+      <tbody>${rows}</tbody>
+    </table>
+    <div class="inv-totals">
+      <table>
+        <tr><td>Subtotal</td><td class="inv-num">${money(order.subtotal)}</td></tr>
+        ${paidRow}
+        <tr class="inv-grand"><td>${balanceLabel}</td><td class="inv-num">${money(balance)}</td></tr>
+      </table>
+    </div>
+    <div class="inv-pay">
+      Payment via Venmo ${escHtml(INVOICE_BUSINESS.venmo)} — reference <strong>${invoiceNo}</strong>.
+    </div>
+    <p class="inv-foot">Thank you for your order! 🧁</p>
+  </div>
+</body>
+</html>`;
+}
+
+function openInvoice(order) {
+  const w = window.open("", "_blank");
+  if (!w) {
+    alert("Please allow pop-ups for this site to open the invoice.");
+    return;
+  }
+  w.document.open();
+  w.document.write(buildInvoiceHtml(order));
+  w.document.close();
 }
 
 // ---------- Gallery ----------

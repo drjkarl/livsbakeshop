@@ -1076,6 +1076,8 @@ function renderOrders() {
       </div>
       <div class="admin-order-actions">
         <button class="btn-tiny" data-action="invoice">Create Invoice</button>
+        <label class="invoice-opt" title="Add 'Make checks payable to Olivia Karl' to the invoice"><input type="checkbox" data-invoice-opt="check"> Checks</label>
+        <label class="invoice-opt" title="Add 'Cash accepted' to the invoice"><input type="checkbox" data-invoice-opt="cash"> Cash</label>
         ${stillOwed > 0 && !order.paymentConfirmed ? `<button class="btn-tiny" data-action="confirm-payment">Got $${order.amountDueNow.toFixed(2)}</button>` : ""}
         ${stillOwed > 0 ? `<button class="btn-tiny" data-action="paid-full">Mark Paid in Full</button>` : ""}
         ${order.orderStatus !== "completed" ? `<button class="btn-tiny" data-action="complete">Mark Completed</button>` : ""}
@@ -1127,7 +1129,12 @@ function renderOrders() {
       });
     }
 
-    card.querySelector('[data-action="invoice"]').addEventListener("click", () => openInvoice(order));
+    card.querySelector('[data-action="invoice"]').addEventListener("click", () => {
+      openInvoice(order, {
+        check: !!card.querySelector('[data-invoice-opt="check"]')?.checked,
+        cash: !!card.querySelector('[data-invoice-opt="cash"]')?.checked,
+      });
+    });
 
     ordersListEl.appendChild(card);
   });
@@ -1141,9 +1148,10 @@ const INVOICE_BUSINESS = {
   name: "Liv's Bake Shop",
   tagline: "Baked fresh to order",
   venmo: "@LivsBakeShopSC",
+  checkPayee: "Olivia Karl",
 };
 
-function buildInvoiceHtml(order) {
+function buildInvoiceHtml(order, opts = {}) {
   const money = (n) => `$${Number(n || 0).toFixed(2)}`;
   const orderDate = order.createdAt?.toDate
     ? order.createdAt.toDate().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
@@ -1215,6 +1223,7 @@ function buildInvoiceHtml(order) {
   .inv-totals td { padding: 6px 10px; font-size: 0.95rem; }
   .inv-totals tr.inv-grand td { border-top: 2px solid #8a3a44; font-weight: 700; font-size: 1.05rem; padding-top: 10px; }
   .inv-pay { margin-top: 28px; padding: 14px 16px; background: #faf6f0; border-radius: 8px; font-size: 0.9rem; color: #4b4b4b; }
+  .inv-pay div + div { margin-top: 4px; }
   .inv-foot { margin-top: 28px; text-align: center; color: #8a3a44; font-size: 0.95rem; }
   @media print {
     body { background: #fff; }
@@ -1266,7 +1275,9 @@ function buildInvoiceHtml(order) {
       </table>
     </div>
     <div class="inv-pay">
-      Payment via Venmo ${escHtml(INVOICE_BUSINESS.venmo)} — reference <strong>${invoiceNo}</strong>.
+      <div>Payment via Venmo ${escHtml(INVOICE_BUSINESS.venmo)} — reference <strong>${invoiceNo}</strong>.</div>
+      ${opts.check ? `<div>Make checks payable to ${escHtml(INVOICE_BUSINESS.checkPayee)}.</div>` : ""}
+      ${opts.cash ? `<div>Cash accepted.</div>` : ""}
     </div>
     <p class="inv-foot">Thank you for your order! 🧁</p>
   </div>
@@ -1274,14 +1285,14 @@ function buildInvoiceHtml(order) {
 </html>`;
 }
 
-function openInvoice(order) {
+function openInvoice(order, opts = {}) {
   const w = window.open("", "_blank");
   if (!w) {
     alert("Please allow pop-ups for this site to open the invoice.");
     return;
   }
   w.document.open();
-  w.document.write(buildInvoiceHtml(order));
+  w.document.write(buildInvoiceHtml(order, opts));
   w.document.close();
 }
 
